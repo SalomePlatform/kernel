@@ -282,8 +282,8 @@ def install(
     os.chmod(launcher, mode)
 
     # Copy utilitaries needed by the launcher
-    for script in "parseConfigFile.py", "salomeContext_impl.py", "salomeContextUtils.py":
-        shutil.copyfile(CURDIR / "appli" / script, bin_salome_d / script)
+    for script in "parseConfigFile.py", "salomeContext.py", "salomeContextUtils.py":
+        shutil.copyfile(CURDIR / script, bin_salome_d / script)
     bashrc_file = CURDIR / "appli" / ".bashrc"
     if bashrc_file.exists():
         shutil.copyfile(bashrc_file, absolute_appli_path / ".bashrc")
