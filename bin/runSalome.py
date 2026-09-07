@@ -23,7 +23,6 @@
 # \brief Module that provides services to launch SALOME
 #
 
-import psutil
 import logging
 import os
 import subprocess
@@ -225,6 +224,7 @@ def foreGround(args, ior_fakens_filename):
     if not os.path.exists(ior_fakens_filename):
         logger.warn("No file {} set to host IOR of the fake naming server does not exit !")
         return
+    import psutil
     from time import sleep
     import CORBA
     #import Engines
