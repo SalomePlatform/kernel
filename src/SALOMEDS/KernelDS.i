@@ -34,13 +34,13 @@
 
 %pythoncode %{
 def myStudy():
-  from . import SALOMEDS
+  import SALOMEDS
   import CORBA
   orb=CORBA.ORB_init([''])
   return orb.string_to_object(GetSessionInstance())
 
 def myNewStudy():
-  from . import SALOMEDS
+  import SALOMEDS
   import CORBA
   orb=CORBA.ORB_init([''])
   return orb.string_to_object(GetNewSessionInstance())

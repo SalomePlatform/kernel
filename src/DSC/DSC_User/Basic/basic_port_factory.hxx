@@ -21,7 +21,7 @@
 //
 
 //  File   : basic_port_factory.hxx
-//  Author : Andre RIBES (EDF)
+//  Author : André RIBES (EDF)
 //  Module : KERNEL
 //
 #ifndef _BASIC_PORT_FACTORY_HXX_

@@ -22,7 +22,7 @@
 
 //  SALOME ParallelContainerNodeDummy : launcher of a PaCO++ object
 //  File   : SALOME_ParallelContainerNodeDummy.cxx
-//  Author : Andre Ribes, EDF
+//  Author : Andr� Ribes, EDF
 //  Module : SALOME PARALLEL
 //
 #include <iostream>

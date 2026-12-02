@@ -50,9 +50,9 @@ static std::vector<char> FromPyToCpp(PyObject *obj)
   return ret;
 }
 
-static SALOME_CMOD::vectorOfByte *FromVectCharToCorba(const std::vector<char>& data)
+static SALOME::vectorOfByte *FromVectCharToCorba(const std::vector<char>& data)
 {
-  SALOME_CMOD::vectorOfByte_var ret = new SALOME_CMOD::vectorOfByte;
+  SALOME::vectorOfByte_var ret = new SALOME::vectorOfByte;
   auto length = data.size();
   ret->length(length);
   for(auto i = 0 ; i < length ; ++i)
@@ -70,7 +70,7 @@ PortableServer::POA_var SALOME_ContainerScriptExecPerfLog::getPOA()
   return father()->getPOA();
 }
 
-void SALOME_ContainerScriptExecPerfLog::assign(const SALOME_CMOD::vectorOfByte& value)
+void SALOME_ContainerScriptExecPerfLog::assign(const SALOME::vectorOfByte& value)
 {
   AutoGIL gstate;
   auto sz = value.length();
@@ -83,7 +83,7 @@ void SALOME_ContainerScriptExecPerfLog::assign(const SALOME_CMOD::vectorOfByte& 
   _data = FromPyToCpp(s);
 }
 
-void SALOME_ContainerScriptExecPerfLog::assignAndAppendFreestyle(const SALOME_CMOD::vectorOfByte& value)
+void SALOME_ContainerScriptExecPerfLog::assignAndAppendFreestyle(const SALOME::vectorOfByte& value)
 {
   auto sz = value.length();
   std::vector<char> data( sz );
@@ -101,13 +101,13 @@ void SALOME_ContainerScriptExecPerfLog::assignAndAppendFreestyle(const SALOME_CM
       std::string error("can not assignAndAppendFreestyle");
       PyErr_Print();
       PyErr_Clear();
-      THROW_SALOME_CORBA_EXCEPTION(error.c_str(),SALOME_CMOD::INTERNAL_ERROR);
+      THROW_SALOME_CORBA_EXCEPTION(error.c_str(),SALOME::INTERNAL_ERROR);
     }
     _data = FromPyToCpp(result);
   }
 }
 
-SALOME_CMOD::vectorOfByte *SALOME_ContainerScriptExecPerfLog::getObj()
+SALOME::vectorOfByte *SALOME_ContainerScriptExecPerfLog::getObj()
 {
   return FromVectCharToCorba(this->_data);
 }
@@ -126,7 +126,7 @@ void SALOME_ContainerScriptExecPerfLog::start()
     std::string error("can not start");
     PyErr_Print();
     PyErr_Clear();
-    THROW_SALOME_CORBA_EXCEPTION(error.c_str(),SALOME_CMOD::INTERNAL_ERROR);
+    THROW_SALOME_CORBA_EXCEPTION(error.c_str(),SALOME::INTERNAL_ERROR);
   }
 }
 
@@ -141,7 +141,7 @@ AutoPyRef SALOME_ContainerScriptExecPerfLog::end()
     std::string error("can not end");
     PyErr_Print();
     PyErr_Clear();
-    THROW_SALOME_CORBA_EXCEPTION(error.c_str(),SALOME_CMOD::INTERNAL_ERROR);
+    THROW_SALOME_CORBA_EXCEPTION(error.c_str(),SALOME::INTERNAL_ERROR);
   }
   return result;
 }
@@ -189,7 +189,7 @@ Engines::ContainerScriptExecPerfLog_ptr SALOME_ContainerScriptPerfLog::addExecut
       std::string error("can not addExecution");
       PyErr_Print();
       PyErr_Clear();
-      THROW_SALOME_CORBA_EXCEPTION(error.c_str(),SALOME_CMOD::INTERNAL_ERROR);
+      THROW_SALOME_CORBA_EXCEPTION(error.c_str(),SALOME::INTERNAL_ERROR);
     }
     execution->setPyObj( result.retn() );//ownership of result is transfered to execution
   }
@@ -233,7 +233,7 @@ Engines::ContainerScriptPerfLog_ptr SALOME_ContainerPerfLog::addScript(const cha
       std::string error("can not addScript");
       PyErr_Print();
       PyErr_Clear();
-      THROW_SALOME_CORBA_EXCEPTION(error.c_str(),SALOME_CMOD::INTERNAL_ERROR);
+      THROW_SALOME_CORBA_EXCEPTION(error.c_str(),SALOME::INTERNAL_ERROR);
     }
     script->setPyObj( result );
   }
@@ -315,7 +315,7 @@ SALOME_LogManager::SALOME_LogManager(CORBA::ORB_ptr orb, PortableServer::POA_var
     AutoGIL gstate;
     std::ostringstream myCommand;
     myCommand << "mylogmanager = SALOME_LogManager.SALOME_LogManagerHelper()";
-    PyRun_SimpleString("from salome.kernel import SALOME_LogManager");
+    PyRun_SimpleString("import SALOME_LogManager");
     PyRun_SimpleString((char*)myCommand.str().c_str());
     PyObject *mainmod = PyImport_AddModule("__main__");
     PyObject *globals = PyModule_GetDict(mainmod);
@@ -351,7 +351,7 @@ Engines::ContainerPerfLog_ptr SALOME_LogManager::declareContainer(const char *co
       std::string error("can not declareContainer");
       PyErr_Print();
       PyErr_Clear();
-      THROW_SALOME_CORBA_EXCEPTION(error.c_str(),SALOME_CMOD::INTERNAL_ERROR);
+      THROW_SALOME_CORBA_EXCEPTION(error.c_str(),SALOME::INTERNAL_ERROR);
     }
     cont->setPyObj( result );
   }
@@ -383,7 +383,7 @@ void SALOME_LogManager::accept(SALOME_VisitorContainerLog &visitor)
 /*!
   \param [in] unloadMemory - specify if big part of struct data (SALOME_ContainerScriptExecPerfLog) is cleared after retrieving data
  */
-SALOME_CMOD::vectorOfByte *SALOME_LogManager::getAllStruct(bool clearMemory)
+SALOME::vectorOfByte *SALOME_LogManager::getAllStruct(bool clearMemory)
 {
   std::vector<char> data = this->dumpCppInternalFrmt(clearMemory);
   return FromVectCharToCorba(data);

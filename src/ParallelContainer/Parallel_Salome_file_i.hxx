@@ -21,7 +21,7 @@
 //
 
 //  File   : Parallel_Salome_file_i.hxx
-//  Author : Andre RIBES, EDF
+//  Author : André RIBES, EDF
 //  Module : SALOME
 //  $Header: 
 //

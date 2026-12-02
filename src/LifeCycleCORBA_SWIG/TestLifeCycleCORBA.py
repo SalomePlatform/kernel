@@ -24,7 +24,7 @@
 #from TestLifeCycleCORBA import *
 #
 import os
-from salome.kernel import Engines
+import Engines
 import LifeCycleCORBA
 
 import Utils_Identity

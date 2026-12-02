@@ -21,7 +21,7 @@
 //
 
 //  File   : data_short_port_uses.hxx
-//  Author : Andre RIBES (EDF)
+//  Author : André RIBES (EDF)
 //  Module : KERNEL
 //
 #ifndef _DATA_SHORT_PORT_USES_HXX_

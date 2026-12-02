@@ -36,8 +36,8 @@ class TestLauncher(unittest.TestCase):
 
   def testHello(self):
     try:
-      from salome.kernel import setenv_impl
-      setenv_impl.main(True)
+      import setenv
+      setenv.main(True)
       import runSession
       args = ["hello.py"]
       params, args = runSession.configureSession(args, exe="salome shell")

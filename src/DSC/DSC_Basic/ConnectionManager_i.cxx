@@ -21,7 +21,7 @@
 //
 
 //  File   : ConnectionManager_i.cxx
-//  Author : Andre RIBES (EDF)
+//  Author : André RIBES (EDF)
 //  Module : KERNEL
 //
 #include "ConnectionManager_i.hxx"

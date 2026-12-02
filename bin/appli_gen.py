@@ -24,8 +24,7 @@
 # \file appli_gen.py
 #  Create a %SALOME application (virtual Salome installation)
 #
-"""This file is the SALOME application generator.
-It must be compatible with python 3.6."""
+from __future__ import annotations
 
 import argparse
 import json
@@ -35,7 +34,6 @@ import subprocess
 import sys
 import xml.sax
 from pathlib import Path
-from typing import Dict, List, Union
 
 # --- names of tags in XML configuration file
 appli_tag = "application"
@@ -63,7 +61,7 @@ gui_att = "gui"
 version_att = "version"
 
 CURDIR = Path(__file__).parent
-APPLISKEL_DIR = CURDIR / "appli"
+APPLISKEL_DIR = CURDIR / "appliskel"
 DEFAULT_LAUNCHER_NAME = "salome"
 DEFAULT_ABSOLUTE_APPLI_DIR = "SALOME"
 DESTDIR = os.getenv("DESTDIR", "")
@@ -75,7 +73,7 @@ def undestdir(path: str) -> str:
     return path
 
 
-def path_with_destdir(path_str: Union[str, Path]) -> Path:
+def path_with_destdir(path_str: str| Path) -> Path:
     path = Path(path_str)
     if DESTDIR and Path(DESTDIR) not in path.parents:
         path = Path(DESTDIR) / path.relative_to(path.root)
@@ -91,7 +89,7 @@ class xml_parser:
         self.config = {}
         self.config[modules_tag] = {}
         self.config["guimodules"] = []
-        self.config[extra_tests_tag] = []
+        self.config[extra_tests_tag] = {}
         self.config[env_modules_tag] = []
         parser = xml.sax.make_parser()
         parser.setContentHandler(self)
@@ -183,8 +181,9 @@ class xml_parser:
             and name_att in attrs.getNames()
             and path_att in attrs.getNames()
         ):
+            name = attrs.getValue(name_att)
             path = undestdir(attrs.getValue(path_att))
-            self.config[extra_tests_tag].append(path)
+            self.config[extra_tests_tag][name] = path
 
     def endElement(self, name):
         self.space.pop()
@@ -228,7 +227,7 @@ def install(
     _config = {}
     try:
         # We try to load config as JSON format
-        _config = json.loads(filename.read_text()).get(appli_tag, {})
+        _config = json.loads(filename.read_text()).get(appli_tag)
     except json.JSONDecodeError:
         try:
             parser = xml_parser(filename)
@@ -282,13 +281,10 @@ def install(
     os.chmod(launcher, mode)
 
     # Copy utilitaries needed by the launcher
-    for script in "parseConfigFile.py", "salomeContext_impl.py", "salomeContextUtils.py":
-        shutil.copyfile(CURDIR / "appli" / script, bin_salome_d / script)
-    bashrc_file = CURDIR / "appli" / ".bashrc"
-    if bashrc_file.exists():
-        shutil.copyfile(bashrc_file, absolute_appli_path / ".bashrc")
+    for script in "parseConfigFile.py", "salomeContext.py", "salomeContextUtils.py":
+        shutil.copyfile(CURDIR / script, bin_salome_d / script)
 
-    modules: Dict[str, str] = _config.get(modules_tag, {})
+    modules: dict[str, str] = _config.get(modules_tag, {})
     if modules:
         json_config[appli_tag][modules_tag] = {}
         for module, module_path in modules.items():
@@ -296,12 +292,12 @@ def install(
             print("--- add module", module, module_path)
             json_config[appli_tag][modules_tag][module] = module_path
 
-    extra_tests: List[str] = _config.get(extra_tests_tag, [])
+    extra_tests: dict[str, str] = _config.get(extra_tests_tag, {})
     if extra_tests:
         json_config[appli_tag][extra_tests_tag] = []
-        for extra_test_path in extra_tests:
+        for extra_test, extra_test_path in extra_tests.items():
             extra_test_path = undestdir(extra_test_path)
-            print("--- add extra test", extra_test_path)
+            print("--- add extra test", extra_test, extra_test_path)
             json_config[appli_tag][extra_tests_tag].append(extra_test_path)
 
     venv_directory = _config.get(venv_directory_tag)
@@ -330,7 +326,7 @@ def install(
         if prereq_tag_path.is_file():
             target = env_d / "envProducts.sh"
             shutil.copyfile(prereq_tag_path, target)
-            json_config[appli_tag][prereq_tag] = undestdir(f"{target}")
+            json_config[appli_tag][prereq_tag] = f"{target}"
         else:
             print(f"WARNING: prerequisite file {prereq_tag_path} does not exist")
 
@@ -339,7 +335,7 @@ def install(
         if context_tag_path.is_file():
             target = env_d / "envProducts.cfg"
             shutil.copyfile(context_tag_path, target)
-            json_config[appli_tag][context_tag] = undestdir(f"{target}")
+            json_config[appli_tag][context_tag] = f"{target}"
         else:
             print(f"WARNING: context file {context_tag_path} does not exist")
 
@@ -348,35 +344,39 @@ def install(
         if sha1_collect_tag_path.is_file():
             target = env_d / "sha1_collections.txt"
             shutil.copyfile(sha1_collect_tag_path, target)
-            json_config[appli_tag][sha1_collect_tag] = undestdir(f"{target}")
+            json_config[appli_tag][sha1_collect_tag] = f"{target}"
         else:
             print(f"WARNING: sha1 collections file {sha1_collect_tag_path} does not exist")
 
     if not parent_application:
-        version_python = None
+        version_python = f"{sys.version_info.major}.{sys.version_info.minor}"
         if python_tag in _config:
             version_python_split = _config[python_tag].split(".")
             version_python = version_python_split[0] + "." + version_python_split[1]
         elif _config.get(prereq_tag):
             cmd = ""
-            prereq_tag_path = path_with_destdir(_config[prereq_tag])
-            if prereq_tag_path.exists():
-                cmd += f"source {DESTDIR}{_config[prereq_tag]} && "
+            if prereq_tag in _config:
+                prereq_tag_path = path_with_destdir(_config[prereq_tag])
+                if prereq_tag_path.exists():
+                    cmd += f"source {DESTDIR}{_config[prereq_tag]} && "
             cmd += 'python3 -c "import sys ; sys.stdout.write(f\\"{sys.version_info.major}.{sys.version_info.minor}\\")"'
             version_python = subprocess.check_output(["/bin/bash", "-l", "-c", cmd]).decode(
                 "utf-8"
             )
-        if version_python:
-            json_config[appli_tag][python_tag] = version_python
+        else:
+            print("ERROR: impossible to retrieve python version")
+            return 1
+        json_config[appli_tag][python_tag] = version_python
 
     config_salome_lines = []
     if samples_tag in _config:
         config_salome_lines.append(f"DATA_DIR={_config[samples_tag]}\n")
         json_config[appli_tag][samples_tag] = _config[samples_tag]
     if resources_tag in _config and Path(_config[resources_tag]).is_file():
-        resource_file = undestdir(Path(_config[resources_tag]).absolute())
-        config_salome_lines.append(f"USER_CATALOG_RESOURCES_FILE={resource_file}\n")
-        json_config[appli_tag][resources_tag] = resource_file
+        config_salome_lines.append(
+            f"USER_CATALOG_RESOURCES_FILE={Path(_config[resources_tag]).absolute().as_posix()}\n"
+        )
+        json_config[appli_tag][resources_tag] = _config[resources_tag]
 
     if config_salome_lines:
         config_salome_lines.insert(0, "[SALOME ROOT_DIR (modules) Configuration]")

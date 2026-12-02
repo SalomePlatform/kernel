@@ -18,7 +18,95 @@
 # See http://www.salome-platform.org/ or email : webmaster.salome@opencascade.com
 #
 
-from salome_instance_impl import SalomeInstance
+import sys
+import os
+
+# Example of args:
+#      args=["--gui", "--show-desktop=1", "--splash=0"]
+#      args=["--terminal","--modules=FIELDS,PARAVIS,GUI"]
+class SalomeInstance:
+
+  def __init__(self):
+    import KernelBasis
+    KernelBasis.setSSLMode(False)
+    self.port = None
+  #
+
+  def get_port(self):
+    return self.port
+  #
+
+  @staticmethod
+  def start(shutdown_servers=False, with_gui=False, args=[]):
+    import tempfile
+    log = tempfile.NamedTemporaryFile(suffix='_nsport', delete=True)
+    port_log = log.name
+    log.close()
+    port_log = port_log + "-%s.log"%(os.getpid())
+    instance_args = [
+      "--ns-port-log=%s"%port_log,
+      "--shutdown-servers=%d"%shutdown_servers
+      ] + args
+
+    salome_instance = SalomeInstance()
+    salome_instance.__run(args=instance_args, with_gui=with_gui)
+
+    try:
+      with open(port_log) as f:
+        salome_instance.port = int(f.readline())
+      os.remove(port_log)
+    except Exception:
+      pass
+
+    return salome_instance
+  #
+
+  def __run(self, args=None, with_gui=False):
+    if args is None:
+      args = []
+
+    sys.argv = ['runSalomeOld'] + args
+
+    if with_gui:
+      # :WARNING: NOT TESTED YET
+      sys.argv += ["--gui"]
+      sys.argv += ["--show-desktop=1"]
+      sys.argv += ["--splash=0"]
+      #sys.argv += ["--standalone=study"]
+      #sys.argv += ["--embedded=SalomeAppEngine,cppContainer,registry,moduleCatalog"]
+    else:
+      sys.argv += ["--terminal"]
+      #sys.argv += ["--shutdown-servers=1"]
+      #sys.argv += ["--modules=FIELDS,PARAVIS,GUI"]
+      pass
+
+    import setenv
+    setenv.main(True)
+    import runSalomeOld
+    runSalomeOld.runSalome()
+
+    if not with_gui:
+      import salome
+      salome.salome_init()
+      session_server = salome.naming_service.Resolve('/Kernel/Session')
+      if session_server:
+        session_server.emitMessage("connect_to_study")
+        session_server.emitMessage("activate_viewer/ParaView")
+        pass
+  #
+
+  def stop(self):
+    from multiprocessing import Process
+    from killSalomeWithPort import killMyPort
+    import tempfile
+    with tempfile.NamedTemporaryFile():
+      p = Process(target = killMyPort, args=(self.port,))
+      p.start()
+      p.join()
+    pass
+  #
+
+#
 
 if __name__ == "__main__":
   print("##### Start instance...")

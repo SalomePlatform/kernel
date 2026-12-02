@@ -272,12 +272,12 @@ void SALOME_ContainerManager::ShutdownContainersGeneric(std::function<void(Engin
   MESSAGE("ShutdownContainersGeneric");
   if(!_NS)
     return ;
-  SALOME_CMOD::Session_var session = SALOME_CMOD::Session::_nil();
+  SALOME::Session_var session = SALOME::Session::_nil();
   CORBA::Long pid = 0;
   CORBA::Object_var objS = _NS->Resolve("/Kernel/Session");
   if (!CORBA::is_nil(objS))
   {
-    session = SALOME_CMOD::Session::_narrow(objS);
+    session = SALOME::Session::_narrow(objS);
     if (!CORBA::is_nil(session))
       pid = session->getPID();
   }
@@ -1006,14 +1006,9 @@ std::string getScriptTemplateFilePath()
     {
       return scriptTemplateFilePath;
     }
-    else
-    {
-      AutoGIL agil;
-      AutoPyRef kc = PyImport_ImportModule("salome.kernel.KernelContainer");
-      AutoPyRef locOfScriptsPy = PyObject_GetAttrString(kc,"getDftLocOfScripts");
-      AutoPyRef resPy = PyObject_CallFunction(locOfScriptsPy,"");
-      std::string ret( PyUnicode_AsUTF8( resPy ) );
-      return ret;
+    else {
+      return SALOME_ContainerManager::GetenvThreadSafeAsString("KERNEL_ROOT_DIR") +
+             "/share/salome/resources/kernel/ScriptsTemplate";
     }
   };
 

@@ -27,7 +27,7 @@
 
 using namespace SALOMESDS;
 
-KeyWaiter::KeyWaiter(PickelizedPyObjServer *var, const SALOME_CMOD::ByteVec& keyVal):_var(var),_ze_key(0),_ze_value(0)
+KeyWaiter::KeyWaiter(PickelizedPyObjServer *var, const SALOME::ByteVec& keyVal):_var(var),_ze_key(0),_ze_value(0)
 {
   if(sem_init(&_sem,0,0)!=0)// put value to 0 to lock by default
     throw Exception("KeyWaiter constructor : Error on initialization of semaphore !");
@@ -93,7 +93,7 @@ void KeyWaiter::waitFor()
 /*!
  * this method is supposed to be performed in alone.
  */
-SALOME_CMOD::ByteVec *KeyWaiter::waitForMonoThr()
+SALOME::ByteVec *KeyWaiter::waitForMonoThr()
 {
   AutoGIL agil;
   if(!_ze_value)
@@ -103,7 +103,7 @@ SALOME_CMOD::ByteVec *KeyWaiter::waitForMonoThr()
   return PickelizedPyObjServer::FromCppToByteSeq(st);
 }
 
-SALOME_CMOD::ByteVec *KeyWaiter::waitForAndKill()
+SALOME::ByteVec *KeyWaiter::waitForAndKill()
 {
   AutoGIL agil;
   if(!_ze_value)

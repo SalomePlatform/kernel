@@ -21,13 +21,18 @@
 # See http://www.salome-platform.org/ or email : webmaster.salome@opencascade.com
 #
 
-#  File   : salome_kernel_utils.py
+#  File   : salome_kernel.py
 #  Author : Paul RASCLE, EDF
 #  Module : SALOME
 #  $Header$
 #
-
-#from SALOME_utilities import *
+from omniORB import CORBA
+from LifeCycleCORBA import *
+from SALOME_NamingServicePy import *
+from SALOME_utilities import *
+import Engines
+import SALOME
+import SALOME_ModuleCatalog
 
 orb = None
 lcc = None
@@ -54,12 +59,6 @@ def list_of_catalogs_regarding_environement():
     return list_catalogs
 
 def salome_kernel_init():
-    from salome.kernel import Engines
-    from salome.kernel import SALOME_CMOD
-    from salome.kernel import SALOME_ModuleCatalog
-    from omniORB import CORBA
-    from salome.kernel.SALOME_NamingServicePy import SALOME_NamingServicePy_i
-    from salome.kernel.LifeCycleCORBA import LifeCycleCORBA
     global orb, lcc, naming_service, cm, esm, dsm, modulcat
     
     if not orb:
@@ -77,10 +76,10 @@ def salome_kernel_init():
         cm = obj._narrow(Engines.ContainerManager)
         # get External Server Manager
         obj = naming_service.Resolve('/ExternalServers')
-        esm = obj._narrow(SALOME_CMOD.ExternalServerLauncher)
+        esm = obj._narrow(SALOME.ExternalServerLauncher)
         #
         obj = naming_service.Resolve('/DataServerManager')
-        dsm = obj._narrow(SALOME_CMOD.DataServerManager)
+        dsm = obj._narrow(SALOME.DataServerManager)
         #
         obj = naming_service.Resolve('Kernel/ModulCatalog')
         modulcat = obj._narrow(SALOME_ModuleCatalog.ModuleCatalog)

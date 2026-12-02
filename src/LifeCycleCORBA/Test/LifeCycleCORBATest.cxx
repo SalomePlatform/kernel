@@ -23,7 +23,6 @@
 #include "LifeCycleCORBATest.hxx"
 #include "SALOME_LifeCycleCORBA.hxx"
 #include "SALOME_FileTransferCORBA.hxx"
-#include "SALOME_NamingService_Abstract.hxx"
 #include "OpUtil.hxx"
 #include "Basics_Utils.hxx"
 #include "Basics_DirUtils.hxx"
@@ -200,20 +199,11 @@ void
 LifeCycleCORBATest::testFindOrLoad_Component_PythonInCppContainer()
 {
   SALOME_LifeCycleCORBA _LCC(&_NS);
-  CORBA::Object_ptr contMngr = _LCC.namingService()->Resolve("/ContainerManager");
-  Engines::ContainerManager_var contMngr2 = Engines::ContainerManager::_narrow( contMngr );
-  std::string code = R"delimiter(
-import sys
-from pathlib import Path
-from salome.kernel import salome
-dirToAdd = ( Path( salome.__file__ ).parent.parent.parent.parent.parent.parent.parent / "bin" / "salome" / "test" / "kernel" / "LifeCycleCORBA_SWIG").as_posix()
-sys.path.append( dirToAdd )
-)delimiter";
-  contMngr2->SetCodeOnContainerStartUp( code.c_str() );
+
   // --- get a local container,
   //     load an engine, check that the CORBA object is not null
 
-  std::string containerName = "myContainer2";
+  std::string containerName = "myContainer";
 
   Engines::EngineComponent_var mycompo1 =
     _LCC.FindOrLoad_Component(containerName.c_str(),"SALOME_TestComponentPy");
@@ -238,19 +228,11 @@ void
 LifeCycleCORBATest::testFindOrLoad_Component_PythonSameInstance()
 {
   SALOME_LifeCycleCORBA _LCC(&_NS);
-  CORBA::Object_ptr contMngr = _LCC.namingService()->Resolve("/ContainerManager");
-  Engines::ContainerManager_var contMngr2 = Engines::ContainerManager::_narrow( contMngr );
-  std::string code = R"delimiter(
-import sys
-from pathlib import Path
-from salome.kernel import salome
-dirToAdd = ( Path( salome.__file__ ).parent.parent.parent.parent.parent.parent.parent / "bin" / "salome" / "test" / "kernel" / "LifeCycleCORBA_SWIG").as_posix()
-sys.path.append( dirToAdd )
-)delimiter";
+
   // --- get a local container (with a name based on local hostname),
   //     load an engine, check that the CORBA object is not null
 
-  std::string containerName = "myContainer2";
+  std::string containerName = "myContainer";
 
   Engines::EngineComponent_var mycompo1 =
     _LCC.FindOrLoad_Component(containerName.c_str(),"SALOME_TestComponentPy");
@@ -411,13 +393,13 @@ LifeCycleCORBATest::testFindOrLoad_Component_UnknownMachine()
   std::string containerName = "aFarAwayComputer";
   containerName += "/theContainer";
 //   CPPUNIT_ASSERT_THROW(Engines::Component_var mycompo =
-//                     _LCC.FindOrLoad_Component(containerName.c_str(),"SalomeTestComponent");,SALOME_CMOD::SALOME_Exception);
+//                     _LCC.FindOrLoad_Component(containerName.c_str(),"SalomeTestComponent");,SALOME::SALOME_Exception);
   try
     {
       Engines::EngineComponent_var mycompo =
         _LCC.FindOrLoad_Component(containerName.c_str(),"SalomeTestComponent");
     }
-  catch(const SALOME_CMOD::SALOME_Exception &ex)
+  catch(const SALOME::SALOME_Exception &ex)
     {
       CPPUNIT_ASSERT(true);
 //       std::string expectedMessage = "BAD PARAM";

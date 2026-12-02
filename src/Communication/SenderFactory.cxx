@@ -37,10 +37,10 @@
 #define SALOME_CorbaLongSender SALOME_CorbaLongCSender_i
 #endif
 
-SALOME_CMOD::SenderDouble_ptr SenderFactory::buildSender(SALOMEMultiComm &multiCommunicator,const double *tab,long lgr,bool ownTab) {
+SALOME::SenderDouble_ptr SenderFactory::buildSender(SALOMEMultiComm &multiCommunicator,const double *tab,long lgr,bool ownTab) {
   switch(multiCommunicator.getProtocol())
     {
-    case SALOME_CMOD::CORBA_:
+    case SALOME::CORBA_:
       {
         SALOME_CorbaDoubleSender * retc=new SALOME_CorbaDoubleSender(tab,lgr,ownTab);
         return retc->_this();
@@ -61,7 +61,7 @@ SALOME_CMOD::SenderDouble_ptr SenderFactory::buildSender(SALOMEMultiComm &multiC
 #endif
     default:
       {
-        multiCommunicator.setProtocol(SALOME_CMOD::CORBA_);
+        multiCommunicator.setProtocol(SALOME::CORBA_);
         MESSAGE("PROTOCOL CHANGED TO CORBA");
         SALOME_CorbaDoubleSender * retc=new SALOME_CorbaDoubleSender(tab,lgr,ownTab);
         return retc->_this();
@@ -70,10 +70,10 @@ SALOME_CMOD::SenderDouble_ptr SenderFactory::buildSender(SALOMEMultiComm &multiC
     }
 }
 
-SALOME_CMOD::SenderInt_ptr SenderFactory::buildSender(SALOMEMultiComm &multiCommunicator,const int *tab,long lgr,bool ownTab) {
+SALOME::SenderInt_ptr SenderFactory::buildSender(SALOMEMultiComm &multiCommunicator,const int *tab,long lgr,bool ownTab) {
   switch(multiCommunicator.getProtocol())
     {
-    case SALOME_CMOD::CORBA_:
+    case SALOME::CORBA_:
       {
         SALOME_CorbaLongSender * retc=new SALOME_CorbaLongSender(tab,lgr,ownTab);
         return retc->_this();
@@ -94,7 +94,7 @@ SALOME_CMOD::SenderInt_ptr SenderFactory::buildSender(SALOMEMultiComm &multiComm
 #endif
     default:
       {
-        multiCommunicator.setProtocol(SALOME_CMOD::CORBA_);
+        multiCommunicator.setProtocol(SALOME::CORBA_);
         SALOME_CorbaLongSender * retc=new SALOME_CorbaLongSender(tab,lgr,ownTab);
         return retc->_this();
       }
@@ -102,7 +102,7 @@ SALOME_CMOD::SenderInt_ptr SenderFactory::buildSender(SALOMEMultiComm &multiComm
     }
   }
 
-SALOME_CMOD::SenderDouble_ptr SenderFactory::buildSender(SALOME_CMOD::TypeOfCommunication NewType,SALOME_SenderDouble_i *src)
+SALOME::SenderDouble_ptr SenderFactory::buildSender(SALOME::TypeOfCommunication NewType,SALOME_SenderDouble_i *src)
 {
   SALOMEMultiComm mc(NewType);
   long n;
@@ -112,7 +112,7 @@ SALOME_CMOD::SenderDouble_ptr SenderFactory::buildSender(SALOME_CMOD::TypeOfComm
   return buildSender(mc,data,n,own);
 }
 
-SALOME_CMOD::SenderInt_ptr SenderFactory::buildSender(SALOME_CMOD::TypeOfCommunication NewType,SALOME_SenderInt_i *src)
+SALOME::SenderInt_ptr SenderFactory::buildSender(SALOME::TypeOfCommunication NewType,SALOME_SenderInt_i *src)
 {
   SALOMEMultiComm mc(NewType);
   long n;

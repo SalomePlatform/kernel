@@ -23,17 +23,16 @@
 
 import sys, os,signal,string,subprocess
 import subprocess
-from salome.kernel import runSalomeOld_impl
-from salome.kernel import setenv_impl
-from salome.kernel import orbmodule
-from pathlib import Path
-from salome.kernel import TestKiller
-from salome.kernel import addToKillList_impl
+import runSalomeOld
+import setenv
+import orbmodule
+import TestKiller
+import addToKillList
 
 # get SALOME environment :
 
-args, modules_list, modules_root_dir = setenv_impl.get_config()
-setenv_impl.set_env(args, modules_list, modules_root_dir)
+args, modules_list, modules_root_dir = setenv.get_config()
+setenv.set_env(args, modules_list, modules_root_dir)
 
 # set environment for trace in logger
 # (with file, servers may be killed before the write to the file...)
@@ -48,26 +47,26 @@ clt=orbmodule.client()
 
 # launch CORBA logger server
 
-myServer=runSalomeOld_impl.LoggerServer(args)
+myServer=runSalomeOld.LoggerServer(args)
 myServer.run()
 clt.waitLogger("Logger")
 
 # launch registry server
 
-myServer=runSalomeOld_impl.RegistryServer(args)
+myServer=runSalomeOld.RegistryServer(args)
 myServer.run()
 clt.waitNS("/Registry")
 
 # launch module catalog server
 
-cataServer=runSalomeOld_impl.CatalogServer(args)
+cataServer=runSalomeOld.CatalogServer(args)
 cataServer.setpath(modules_list,modules_root_dir)
 cataServer.run()
 clt.waitNS("/Kernel/ModulCatalog")
 
 # launch launcher server
 
-myCmServer = runSalomeOld_impl.LauncherServer(args)
+myCmServer = runSalomeOld.LauncherServer(args)
 myCmServer.setpath(modules_list,modules_root_dir)
 myCmServer.run()
 clt.waitNS("/SalomeLauncher")
@@ -79,15 +78,15 @@ ret = subprocess.call(command)
 
 # kill containers created by the Container Manager
 
-from salome.kernel import Engines
+import Engines
 launcher = clt.waitNS("/SalomeLauncher",Engines.SalomeLauncher)
 
 launcher.Shutdown()
 
 # kill Test process
 
-addToKillList_impl.killList()
+addToKillList.killList()
 
-TestKiller.killProcess(runSalomeOld_impl.process_id)
+TestKiller.killProcess(runSalomeOld.process_id)
 TestKiller.closeSalome()
 exit(ret)

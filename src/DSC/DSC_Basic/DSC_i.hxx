@@ -21,7 +21,7 @@
 //
 
 //  File   : DSC_i.hxx
-//  Author : Andre RIBES (EDF)
+//  Author : André RIBES (EDF)
 //  Module : KERNEL
 //
 #ifndef _DSC_I_HXX_

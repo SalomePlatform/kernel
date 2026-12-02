@@ -21,7 +21,7 @@
 """ Easier access to SalomeLauncher"""
 
 import os
-from salome.kernel import salome
+import salome
 import time
 
 JOB_FILE_NAME = "jobDump.xml"

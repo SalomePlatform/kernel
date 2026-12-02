@@ -17,11 +17,7 @@
 # See http://www.salome-platform.org/ or email : webmaster.salome@opencascade.com
 #
 
-if(${SKBUILD})
-  INCLUDE(${CONFIGURATION_ROOT_DIR}/share/salome_conf/cmake/UseOmniORB.cmake)
-else(${SKBUILD})
-  INCLUDE(${CONFIGURATION_ROOT_DIR}/cmake/UseOmniORB.cmake)
-endif(${SKBUILD})
+INCLUDE(${CONFIGURATION_ROOT_DIR}/cmake/UseOmniORB.cmake)
 
 INCLUDE_DIRECTORIES(
   ${OMNIORB_INCLUDE_DIR}

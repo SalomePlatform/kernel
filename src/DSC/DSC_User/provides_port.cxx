@@ -21,7 +21,7 @@
 //
 
 //  File   : provides_port.cxx
-//  Author : Andre RIBES (EDF)
+//  Author : André RIBES (EDF)
 //  Module : KERNEL
 //
 #include "provides_port.hxx"

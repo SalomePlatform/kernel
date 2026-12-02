@@ -87,7 +87,6 @@ def timeoutHandler(signum, frame):
 #
 
 if __name__ == "__main__":
-  print('salome_test_driver.py  sys.argv:', sys.argv)
   timeout_delay = sys.argv[1]
   args = sys.argv[2:]
 
@@ -110,7 +109,7 @@ if __name__ == "__main__":
     test_and_args = args
 
   # Ensure OMNIORB_USER_PATH is set
-  from salome.kernel.salomeContextUtils import setOmniOrbUserPath
+  from salomeContextUtils import setOmniOrbUserPath
   setOmniOrbUserPath()
 
   # Set timeout handler
@@ -125,7 +124,7 @@ if __name__ == "__main__":
     signal.signal(signal.SIGALRM, timeoutHandler)
 
   # Run test in a new SALOME instance
-  from salome.kernel.salome_instance_impl import SalomeInstance
+  from salome_instance import SalomeInstance
   res = 1
   try:
     salome_instance = SalomeInstance.start(shutdown_servers=True)
