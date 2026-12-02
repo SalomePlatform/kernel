@@ -21,7 +21,7 @@
 //
 
 //  File   : DSC_Callbacks.hxx
-//  Author : Andre RIBES (EDF)
+//  Author : André RIBES (EDF)
 //  Module : KERNEL
 //
 #ifndef _DSC_CALLBACKS_HXX_

@@ -18,7 +18,7 @@
 //
 
 //  File   : ParallelDSC_i.cxx
-//  Author : Andre RIBES (EDF)
+//  Author : André RIBES (EDF)
 //  Module : KERNEL
 //
 #include "ParallelDSC_i.hxx"

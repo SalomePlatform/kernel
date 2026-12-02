@@ -21,7 +21,7 @@
 //
 
 //  File   : provides_port.hxx
-//  Author : Andre RIBES (EDF)
+//  Author : André RIBES (EDF)
 //  Module : KERNEL
 //
 #ifndef _PROVIDES_PORT_HXX_

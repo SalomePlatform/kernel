@@ -19,9 +19,9 @@
 # See http://www.salome-platform.org/ or email : webmaster.salome@opencascade.com
 #
 
-from . import Engines__POA
+import Engines__POA
 
-from . import NamingService
+import NamingService
 
 class SALOME_Embedded_NamingService(Engines__POA.EmbeddedNamingService):
 

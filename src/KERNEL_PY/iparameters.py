@@ -21,11 +21,11 @@
 # See http://www.salome-platform.org/ or email : webmaster.salome@opencascade.com
 #
 
-from salome.kernel import salome
+import salome
 import string
-from . import SALOME_CMOD
-from . import SALOMEDS
-from . import SALOME_Session_idl
+import SALOME
+import SALOMEDS
+import SALOME_Session_idl
 
 PT_INTEGER = 0
 PT_REAL = 1
@@ -46,7 +46,7 @@ def getSession():
     global vp_session
     if vp_session is None:
         vp_session = salome.naming_service.Resolve("/Kernel/Session")
-        vp_session = vp_session._narrow(SALOME_CMOD.Session)
+        vp_session = vp_session._narrow(SALOME.Session)
         pass
     return vp_session 
 

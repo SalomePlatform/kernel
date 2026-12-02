@@ -34,13 +34,13 @@ import traceback
 from pathlib import Path
 from typing import TextIO
 
-from . import Engines__POA
-from . import KernelBasis
-from . import SALOME_CMOD
-from . import SALOME_CMOD__POA
-from . import Engines
-from . import Engines__POA
-from .SALOME_ContainerHelper import ScriptExecInfo
+import Engines__POA
+import KernelBasis
+import SALOME
+import SALOME__POA
+import Engines
+import Engines__POA
+from SALOME_ContainerHelper import ScriptExecInfo
 
 MY_CONTAINER_ENTRY_IN_GLBS = "my_container"
 
@@ -49,7 +49,7 @@ MY_PERFORMANCE_LOG_ENTRY_IN_GLBS = "my_log_4_this_session"
 MY_KEY_TO_DETECT_FINISH = "neib av tuot"
 
 
-class Generic(SALOME_CMOD__POA.GenericObj):
+class Generic(SALOME__POA.GenericObj):
   """A Python implementation of the GenericObj CORBA IDL"""
   def __init__(self,poa):
     self.poa=poa
@@ -107,7 +107,7 @@ class PyNode_i (Engines__POA.PyNode,Generic):
       ccode=compile(code,self.nodeName,'exec')
       exec(ccode, self.context)
     except Exception:
-      raise SALOME_CMOD.SALOME_Exception(SALOME_CMOD.ExceptionStruct(SALOME_CMOD.BAD_PARAM,"","PyScriptNode (%s) : code to be executed \"%s\"" %(self.nodeName,code),0))
+      raise SALOME.SALOME_Exception(SALOME.ExceptionStruct(SALOME.BAD_PARAM,"","PyScriptNode (%s) : code to be executed \"%s\"" %(self.nodeName,code),0))
 
   def execute(self,funcName,argsin):
     """Execute the function funcName found in local context with pickled args (argsin)"""
@@ -120,9 +120,9 @@ class PyNode_i (Engines__POA.PyNode,Generic):
     except Exception:
       exc_typ,exc_val,exc_fr=sys.exc_info()
       l=traceback.format_exception(exc_typ,exc_val,exc_fr)
-      raise SALOME_CMOD.SALOME_Exception(SALOME_CMOD.ExceptionStruct(SALOME_CMOD.BAD_PARAM,"".join(l),"PyNode: %s, function: %s" % (self.nodeName,funcName),0))
+      raise SALOME.SALOME_Exception(SALOME.ExceptionStruct(SALOME.BAD_PARAM,"".join(l),"PyNode: %s, function: %s" % (self.nodeName,funcName),0))
 
-class SenderByte_i(SALOME_CMOD__POA.SenderByte,Generic):
+class SenderByte_i(SALOME__POA.SenderByte,Generic):
   def __init__(self,poa,bytesToSend):
     Generic.__init__(self,poa)
     self.bytesToSend = bytesToSend
@@ -489,7 +489,7 @@ def SpoolPickleObject( obj, visitor = None ):
       pickleProxy = pickle.dumps( proxyObj , pickle.HIGHEST_PROTOCOL )
       return pickleProxy
 
-from .SALOME_ContainerHelper import InOutputObjVisitorCM, InOutputObjVisitor
+from SALOME_ContainerHelper import InOutputObjVisitorCM, InOutputObjVisitor
 
 def UnProxyObjectSimple( obj, visitor = None ):
   """
@@ -586,7 +586,7 @@ def FileSystemMonitoring(intervalInMs, dirNameToInspect, outFileName = None):
     import os
     dirNameToInspect2 = os.path.abspath( os.path.expanduser(dirNameToInspect) )
     import tempfile
-    from . import KernelBasis
+    import KernelBasis
     # outFileNameSave stores the content of outFileName during phase of dumping
     with tempfile.NamedTemporaryFile(prefix="fs_monitor_",suffix=".txt") as f:
       outFileNameSave = f.name
@@ -644,7 +644,7 @@ def CPUMemoryMonitoring( intervalInMs, outFileName = None ):
 
   See also FileSystemMonitoring
   """
-  from . import KernelBasis
+  import KernelBasis
   def BuildPythonFileForCPUPercent( intervalInMs, outFileName):
     import os
     import tempfile
@@ -693,7 +693,7 @@ class GenericPythonMonitoringLauncherCtxMgr:
         """
         self._monitoring_params = monitoringParams
     def __enter__(self):
-        from . import KernelBasis
+        import KernelBasis
         pid = KernelBasis.LaunchMonitoring(self._monitoring_params.pyFileName.filename)
         self._monitoring_params.pid = pid
         return self._monitoring_params
@@ -712,7 +712,7 @@ def StopMonitoring( monitoringInfo ):
   ----
       monitoringInfo (MonitoringInfo): info returned by LaunchMonitoring
   """
-  from . import KernelBasis
+  import KernelBasis
   KernelBasis.StopMonitoring(monitoringInfo.pid)
 
 class CPUMemInfo:
@@ -859,12 +859,12 @@ class SeqByteReceiver:
       return data_for_split_case
   
 FinalCode = """import pickle
-from salome.kernel.SALOME_PyNode import LogOfCurrentExecutionSession,MY_PERFORMANCE_LOG_ENTRY_IN_GLBS
-from salome.kernel.SALOME_PyNode import ExchangeModeServerSideFactory
-from salome.kernel.KernelBasis import VerbosityActivated,SetVerbosityLevel,SetVerbosityActivated
-from salome.kernel.salome_utils import positionVerbosityOfLoggerRegardingState
-from salome.kernel import Engines
-from salome.kernel import salome
+from SALOME_PyNode import LogOfCurrentExecutionSession,MY_PERFORMANCE_LOG_ENTRY_IN_GLBS
+from SALOME_PyNode import ExchangeModeServerSideFactory
+from KernelBasis import VerbosityActivated,SetVerbosityLevel,SetVerbosityActivated
+from salome_utils import positionVerbosityOfLoggerRegardingState
+import Engines
+import salome
 import os
 import sys
 salome.salome_init()
@@ -991,7 +991,7 @@ class ContextExchanger_i(Engines__POA.ContextExchanger):
   In TCP mode, servant hosted SALOME_Container side.
   """
   def __init__(self, inCtx):
-    from . import salome
+    import salome
     self._poa = salome.orb.resolve_initial_references("RootPOA")
     self._in_ctx = inCtx
     self._out_ctx = bytes(0)
@@ -1007,20 +1007,20 @@ class ContextExchanger_i(Engines__POA.ContextExchanger):
     try:
       self._out_ctx += ctx
     except Exception as e:
-      raise SALOME_CMOD.SALOME_Exception( SALOME_CMOD.ExceptionStruct(SALOME_CMOD.INTERNAL_ERROR,str(e),"pushOutputContext",0) )
+      raise SALOME.SALOME_Exception( SALOME.ExceptionStruct(SALOME.INTERNAL_ERROR,str(e),"pushOutputContext",0) )
 
   def finishPushContext(self):
     try:
       self._output_context = pickle.loads( self._out_ctx )
     except Exception as e:
-      raise SALOME_CMOD.SALOME_Exception( SALOME_CMOD.ExceptionStruct(SALOME_CMOD.INTERNAL_ERROR,str(e),"finishPushContext",0) )
+      raise SALOME.SALOME_Exception( SALOME.ExceptionStruct(SALOME.INTERNAL_ERROR,str(e),"finishPushContext",0) )
 
   def getOutputContext(self):
     return self._output_context
 
 class ExchangeContextUsingTCP( ExchangeContextBridgeAbs ):
   def buildContextPointEntry(self, caseDir, contextEntry):
-    from . import salome
+    import salome
     salome.salome_init()
     self._orb = salome.orb
     self._data_exchange_channel = self._orb.string_to_object( contextEntry )
@@ -1097,7 +1097,7 @@ class ExchangeContextUsingFileClt(ExchangeContextCltAbs):
 class ExchangeContextUsingTCPClt(ExchangeContextCltAbs):
 
   def hostInputContext(self, dirForReplayFiles, contextFileBaseName, context):
-    from . import salome
+    import salome
     self._servant = ContextExchanger_i(context)
     poa = self._servant.getPOA()
     self._id_o = poa.activate_object(self._servant) ; refPtr = poa.id_to_reference(self._id_o)
@@ -1226,8 +1226,8 @@ def ExecCrashProofGeneric( code, context, outargsname, containerRef, instanceOfL
   #
   def InternalExecResistant( exchangeMode, keepFilesToReplay, code, context, outargsname):
     global zestdout, zestderr
-    from . import KernelBasis
-    from . import salome
+    import KernelBasis
+    import salome
     salome.salome_init()
     orb = salome.orb
     iorScriptLog = orb.object_to_string( instanceOfLogOfCurrentSession._remote_handle )#ref ContainerScriptPerfLog_ptr
@@ -1421,14 +1421,14 @@ class PyScriptNode_Abstract_i(Engines__POA.PyScriptNode,Generic,abc.ABC):
       ccode=compile(code,self.nodeName,'exec')
       exec(ccode, self.context)
     except Exception:
-      raise SALOME_CMOD.SALOME_Exception(SALOME_CMOD.ExceptionStruct(SALOME_CMOD.BAD_PARAM,"","PyScriptNode (%s) : code to be executed \"%s\"" %(self.nodeName,code),0))
+      raise SALOME.SALOME_Exception(SALOME.ExceptionStruct(SALOME.BAD_PARAM,"","PyScriptNode (%s) : code to be executed \"%s\"" %(self.nodeName,code),0))
 
   def assignNewCompiledCode(self,codeStr):
     try:
       self.code=codeStr
       self.ccode=compile(codeStr,self.nodeName,'exec')
     except Exception:
-      raise SALOME_CMOD.SALOME_Exception(SALOME_CMOD.ExceptionStruct(SALOME_CMOD.BAD_PARAM,"","PyScriptNode.assignNewCompiledCode (%s) : code to be executed \"%s\"" %(self.nodeName,codeStr),0))
+      raise SALOME.SALOME_Exception(SALOME.ExceptionStruct(SALOME.BAD_PARAM,"","PyScriptNode.assignNewCompiledCode (%s) : code to be executed \"%s\"" %(self.nodeName,codeStr),0))
 
   def executeSimple(self, key, val):
     """
@@ -1441,7 +1441,7 @@ class PyScriptNode_Abstract_i(Engines__POA.PyScriptNode,Generic,abc.ABC):
       exc_typ,exc_val,exc_fr=sys.exc_info()
       l=traceback.format_exception(exc_typ,exc_val,exc_fr)
       print("".join(l)) ; sys.stdout.flush() # print error also in logs of remote container
-      raise SALOME_CMOD.SALOME_Exception(SALOME_CMOD.ExceptionStruct(SALOME_CMOD.BAD_PARAM,"".join(l),"PyScriptNode: %s" % (self.nodeName),0))
+      raise SALOME.SALOME_Exception(SALOME.ExceptionStruct(SALOME.BAD_PARAM,"".join(l),"PyScriptNode: %s" % (self.nodeName),0))
     
   def execute(self,outargsname,argsin):
     """Execute the script stored in attribute ccode with pickled args (argsin)"""
@@ -1460,7 +1460,7 @@ class PyScriptNode_Abstract_i(Engines__POA.PyScriptNode,Generic,abc.ABC):
       exc_typ,exc_val,exc_fr=sys.exc_info()
       l=traceback.format_exception(exc_typ,exc_val,exc_fr)
       print("".join(l)) ; sys.stdout.flush() # print error also in logs of remote container
-      raise SALOME_CMOD.SALOME_Exception(SALOME_CMOD.ExceptionStruct(SALOME_CMOD.BAD_PARAM,"".join(l),"PyScriptNode: %s, outargsname: %s" % (self.nodeName,outargsname),0))
+      raise SALOME.SALOME_Exception(SALOME.ExceptionStruct(SALOME.BAD_PARAM,"".join(l),"PyScriptNode: %s, outargsname: %s" % (self.nodeName,outargsname),0))
 
   def executeFirst(self,argsin):
     """ Same than first part of self.execute to reduce memory peak."""
@@ -1486,7 +1486,7 @@ class PyScriptNode_Abstract_i(Engines__POA.PyScriptNode,Generic,abc.ABC):
       exc_typ,exc_val,exc_fr=sys.exc_info()
       l=traceback.format_exception(exc_typ,exc_val,exc_fr)
       print("".join(l)) ; sys.stdout.flush() # print error also in logs of remote container
-      raise SALOME_CMOD.SALOME_Exception(SALOME_CMOD.ExceptionStruct(SALOME_CMOD.BAD_PARAM,"".join(l),"PyScriptNode:First %s" % (self.nodeName),0))
+      raise SALOME.SALOME_Exception(SALOME.ExceptionStruct(SALOME.BAD_PARAM,"".join(l),"PyScriptNode:First %s" % (self.nodeName),0))
 
   def executeSecond(self,outargsname):
     """ Same than second part of self.execute to reduce memory peak."""
@@ -1521,7 +1521,7 @@ class PyScriptNode_Abstract_i(Engines__POA.PyScriptNode,Generic,abc.ABC):
         retArg = SenderByte_i( self.poa,argPickle )
         id_o = self.poa.activate_object(retArg)
         retObj = self.poa.id_to_reference(id_o)
-        ret.append( retObj._narrow( SALOME_CMOD.SenderByte ) )
+        ret.append( retObj._narrow( SALOME.SenderByte ) )
         outputMem += len(argPickle)
       self.addInfoOnLevel2("outputMem",outputMem)
       self.addInfoOnLevel2("outputHDDMem",vis)
@@ -1532,7 +1532,7 @@ class PyScriptNode_Abstract_i(Engines__POA.PyScriptNode,Generic,abc.ABC):
       exc_typ,exc_val,exc_fr=sys.exc_info()
       l=traceback.format_exception(exc_typ,exc_val,exc_fr)
       print("".join(l)) ; sys.stdout.flush() # print error also in logs of remote container
-      raise SALOME_CMOD.SALOME_Exception(SALOME_CMOD.ExceptionStruct(SALOME_CMOD.BAD_PARAM,"".join(l),"PyScriptNode:Second %s, outargsname: %s" % (self.nodeName,outargsname),0))
+      raise SALOME.SALOME_Exception(SALOME.ExceptionStruct(SALOME.BAD_PARAM,"".join(l),"PyScriptNode:Second %s, outargsname: %s" % (self.nodeName,outargsname),0))
 
   def listAllVarsInContext(self):
       import re
@@ -1549,7 +1549,7 @@ class PyScriptNode_Abstract_i(Engines__POA.PyScriptNode,Generic,abc.ABC):
     except Exception:
       exc_typ,exc_val,exc_fr=sys.exc_info()
       l=traceback.format_exception(exc_typ,exc_val,exc_fr)
-      raise SALOME_CMOD.SALOME_Exception(SALOME_CMOD.ExceptionStruct(SALOME_CMOD.BAD_PARAM,"".join(l),"PyScriptNode: %s" %self.nodeName,0))
+      raise SALOME.SALOME_Exception(SALOME.ExceptionStruct(SALOME.BAD_PARAM,"".join(l),"PyScriptNode: %s" %self.nodeName,0))
     pass
   
   def assignVarInContext(self, varName, value):
@@ -1558,7 +1558,7 @@ class PyScriptNode_Abstract_i(Engines__POA.PyScriptNode,Generic,abc.ABC):
     except Exception:
       exc_typ,exc_val,exc_fr=sys.exc_info()
       l=traceback.format_exception(exc_typ,exc_val,exc_fr)
-      raise SALOME_CMOD.SALOME_Exception(SALOME_CMOD.ExceptionStruct(SALOME_CMOD.BAD_PARAM,"".join(l),"PyScriptNode: %s" %self.nodeName,0))
+      raise SALOME.SALOME_Exception(SALOME.ExceptionStruct(SALOME.BAD_PARAM,"".join(l),"PyScriptNode: %s" %self.nodeName,0))
     pass
 
   def callMethodOnVarInContext(self, varName, methodName, args):
@@ -1567,7 +1567,7 @@ class PyScriptNode_Abstract_i(Engines__POA.PyScriptNode,Generic,abc.ABC):
     except Exception:
       exc_typ,exc_val,exc_fr=sys.exc_info()
       l=traceback.format_exception(exc_typ,exc_val,exc_fr)
-      raise SALOME_CMOD.SALOME_Exception(SALOME_CMOD.ExceptionStruct(SALOME_CMOD.BAD_PARAM,"".join(l),"PyScriptNode: %s" %self.nodeName,0))
+      raise SALOME.SALOME_Exception(SALOME.ExceptionStruct(SALOME.BAD_PARAM,"".join(l),"PyScriptNode: %s" %self.nodeName,0))
     pass
 
   def beginOfCurrentExecutionSession(self):

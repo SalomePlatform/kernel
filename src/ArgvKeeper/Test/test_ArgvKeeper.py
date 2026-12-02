@@ -19,7 +19,7 @@
 #
 
 import unittest
-from salome.kernel import ArgvKeeper
+import ArgvKeeper
 
 from time import sleep
 

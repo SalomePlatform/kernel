@@ -20,7 +20,7 @@
 #
 
 import signal
-from salome.kernel import salome
+import salome
 import sys
 import os
 

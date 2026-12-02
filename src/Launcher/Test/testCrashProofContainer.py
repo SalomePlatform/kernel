@@ -18,16 +18,16 @@
 # See http://www.salome-platform.org/ or email : webmaster.salome@opencascade.com
 #
 
-from salome.kernel import salome
-from salome.kernel import Engines
-from salome.kernel import SALOME_PyNode
-from salome.kernel import pylauncher
-from salome.kernel import KernelBasis
-from salome.kernel import SALOME_CMOD
-from salome.kernel.SALOME_PyNode import UnProxyObjectSimple,DecrRefInFile
-
 import unittest
 import os
+import salome
+import Engines
+import pylauncher
+import SALOME_PyNode
+import KernelBasis
+import SALOME
+from SALOME_PyNode import UnProxyObjectSimple,DecrRefInFile
+
 import tempfile
 import glob
 import pickle
@@ -51,14 +51,14 @@ j = 8 * i
 my_log_4_this_session.addFreestyleAndFlush( ("a",777) ) # to check that hidden var is still accessible
 """
 
-heatCPUCode = """from salome.kernel import KernelBasis
+heatCPUCode = """import KernelBasis
 nbcore = 3
 cst = KernelBasis.GetTimeAdjustmentCst()
 KernelBasis.HeatMarcel(5 * nbcore * cst,nbcore)
 j = 8*i"""
 
 killMeAtTheEnd = """import atexit
-from salome.kernel import KernelServices
+import KernelServices
 
 def ErrorAtexit():
     KernelServices.GenerateViolentMemoryFaultForTestPurpose()
@@ -71,7 +71,7 @@ print("OKKKKKK3333")
 """
 
 killMeAtTheEnd2 = """import atexit
-from salome.kernel import KernelServices
+import KernelServices
 import os
 
 def ErrorAtexit():
@@ -142,7 +142,7 @@ class testPerfLogManager1(unittest.TestCase):
             obj = SALOME_PyNode.SenderByte_i(poa,pickle.dumps( (["i"],{"i": 3} ) )) ; id_o = poa.activate_object(obj) ; refPtr = poa.id_to_reference(id_o)
             pyscript2 = cont.createPyScriptNode("testScript2",killMeCode)
             pyscript2.executeFirst(refPtr)
-            self.assertRaises(SALOME_CMOD.SALOME_Exception,pyscript2.executeSecond,["j"]) # an agressive SIGKILL has been received and container is still alive :) - it throws an exception :)
+            self.assertRaises(SALOME.SALOME_Exception,pyscript2.executeSecond,["j"]) # an agressive SIGKILL has been received and container is still alive :) - it throws an exception :)
             pyscript2.UnRegister()
             pyscript3 = cont.createPyScriptNode("testScript3",normalCode)
             obj = SALOME_PyNode.SenderByte_i(poa,pickle.dumps( (["i"],{"i": 3} ) )) ; id_o = poa.activate_object(obj) ; refPtr = poa.id_to_reference(id_o)
@@ -173,7 +173,7 @@ class testPerfLogManager1(unittest.TestCase):
             obj = SALOME_PyNode.SenderByte_i(poa,pickle.dumps( (["i"],{"i": 3} ) )) ; id_o = poa.activate_object(obj) ; refPtr = poa.id_to_reference(id_o)
             pyscript2 = cont.createPyScriptNode("testScript2",killMeCode)
             pyscript2.executeFirst(refPtr)
-            self.assertRaises(SALOME_CMOD.SALOME_Exception,pyscript2.executeSecond,["j"]) # an agressive SIGKILL has been received and container is still alive :) - it throws an exception :)
+            self.assertRaises(SALOME.SALOME_Exception,pyscript2.executeSecond,["j"]) # an agressive SIGKILL has been received and container is still alive :) - it throws an exception :)
             pyscript2.UnRegister()
             pyscript3 = cont.createPyScriptNode("testScript3",normalCode)
             obj = SALOME_PyNode.SenderByte_i(poa,pickle.dumps( (["i"],{"i": 3} ) )) ; id_o = poa.activate_object(obj) ; refPtr = poa.id_to_reference(id_o)
@@ -484,7 +484,7 @@ class testPerfLogManager1(unittest.TestCase):
                 self.assertTrue(len(unique_snapshots) > 2, "File has not been written progressively" ) # <- key point of test is here
 
 if __name__ == '__main__':
-    from salome.kernel.salome_utils import positionVerbosityOfLoggerRegardingState,setVerboseLevel,setVerbose
+    from salome_utils import positionVerbosityOfLoggerRegardingState,setVerboseLevel,setVerbose
     salome.standalone()
     salome.salome_init()
     setVerbose(True)

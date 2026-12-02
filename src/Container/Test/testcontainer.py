@@ -20,9 +20,9 @@
 
 import unittest
 from os import getcwd
-from salome.kernel.Engines import ContainerParameters, ResourceParameters
-from salome.kernel import SALOME_CMOD
-from salome.kernel import salome
+from Engines import ContainerParameters, ResourceParameters
+import SALOME
+import salome
 
 from time import sleep
 

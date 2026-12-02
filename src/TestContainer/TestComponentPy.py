@@ -32,7 +32,7 @@ import sys
 import string
 from omniORB import CORBA
 import CosNaming
-from salome.kernel import Engines
+import Engines
 from Utils_Identity import getShortHostName
 
 

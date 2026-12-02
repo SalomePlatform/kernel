@@ -26,7 +26,7 @@ import re
 import sys
 from collections import OrderedDict, namedtuple
 
-from .salomeContextUtils import SalomeContextException # type: ignore
+from salomeContextUtils import SalomeContextException # type: ignore
 
 if sys.version_info[:2] >= (3, 2):
     from configparser import ConfigParser

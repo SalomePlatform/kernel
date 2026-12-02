@@ -16,9 +16,9 @@
 #
 # See http://www.salome-platform.org/ or email : webmaster.salome@opencascade.com
 #
-from salome.kernel import SALOME_CMOD
+import SALOME
 import pickle
-from salome.kernel import salome
+import salome
 import sys
 
 scopeName="Scope1"
@@ -31,11 +31,11 @@ def str2Obj(strr):
     return pickle.loads(strr)
 
 def waitKey(IORNS):
-    from salome.kernel import Engines
+    import Engines
     import CORBA
     orb = CORBA.ORB_init([''])
     ns = orb.string_to_object(IORNS)
-    from salome.kernel import SALOME_CMOD
+    import SALOME
     dsm = orb.string_to_object(ns.Resolve("/DataServerManager").decode())
     dss,isCreated=dsm.giveADataScopeTransactionCalled(scopeName)
     assert(not isCreated)

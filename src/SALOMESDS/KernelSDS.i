@@ -80,7 +80,7 @@ class SALOME_Exception
 
 %pythoncode %{
 def GetDSMInstance(argv):
-  from . import SALOME_CMOD
+  import SALOME
   import CORBA
   orb=CORBA.ORB_init([''])
   return orb.string_to_object(GetDSMInstanceInternal(argv))

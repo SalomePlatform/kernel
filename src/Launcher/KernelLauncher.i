@@ -38,31 +38,31 @@
 
 %pythoncode %{
 def myContainerManager():
-  from . import Engines
+  import Engines
   import CORBA
   orb=CORBA.ORB_init([''])
   return orb.string_to_object(GetContainerManagerInstance())
 
 def myResourcesManager():
-  from . import Engines
+  import Engines
   import CORBA
   orb=CORBA.ORB_init([''])
   return orb.string_to_object(GetResourcesManagerInstance())
 
 def GetExternalServer():
-  from . import SALOME_CMOD
+  import SALOME
   import CORBA
   orb=CORBA.ORB_init([''])
   return orb.string_to_object(GetExternalServerInstance())
 
 def myLogManager():
-  from . import Engines
+  import Engines
   import CORBA
   orb=CORBA.ORB_init([''])
   return orb.string_to_object(GetLogManagerInstance())
 
 def myLockMaster():
-  from . import Engines
+  import Engines
   import CORBA
   orb=CORBA.ORB_init([''])
   return orb.string_to_object(GetLockMasterInstance())

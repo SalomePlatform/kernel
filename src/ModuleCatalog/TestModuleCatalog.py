@@ -22,7 +22,7 @@
 #
 
 import batchmode_salome
-from salome.kernel import SALOME_ModuleCatalog
+import SALOME_ModuleCatalog
 
 print()
 print("======================================================================")

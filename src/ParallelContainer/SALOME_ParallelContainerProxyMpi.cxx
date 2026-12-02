@@ -22,7 +22,7 @@
 
 //  SALOME ParallelContainerProxyMpi : Launching the proxy of a MPI PaCO++ object
 //  File   : SALOME_ParallelContainerProxyMpi.cxx
-//  Author : Andre Ribes, EDF
+//  Author : Andr� Ribes, EDF
 //  Module : SALOME PARALLEL
 //
 #include <iostream>

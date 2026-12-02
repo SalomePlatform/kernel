@@ -32,7 +32,7 @@
 
 %pythoncode %{
 def myLogger():
-  from . import SALOME_Logger
+  import SALOME_Logger
   import CORBA
   orb=CORBA.ORB_init([''])
   return orb.string_to_object(GetLoggerInstance())

@@ -20,7 +20,7 @@
 # Author : Anthony Geay
 
 # dict,list,tuple,int,float,str
-from salome.kernel import SALOME_CMOD
+import SALOME
 import pickle
 
 class List:

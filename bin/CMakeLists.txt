@@ -17,7 +17,7 @@
 # See http://www.salome-platform.org/ or email : webmaster.salome@opencascade.com
 #
 
-ADD_SUBDIRECTORY(appli)
+ADD_SUBDIRECTORY(appliskel)
 
 SALOME_CONFIGURE_FILE(VERSION.in VERSION INSTALL ${SALOME_INSTALL_BINS})
 SALOME_CONFIGURE_FILE(salomeContextUtils.py.in salomeContextUtils.py)
@@ -33,7 +33,6 @@ INSTALL(FILES ${CMAKE_CURRENT_BINARY_DIR}/VERSION RENAME VERSION_KERNEL DESTINAT
 
 # These files are executable scripts
 SET(SCRIPTS
-  addToKillList.py
   runIDLparser
   addToKillList.py
   appli_gen.py
@@ -45,55 +44,26 @@ SET(SCRIPTS
   NSparam.py
   orbmodule.py
   ORBConfigFile.py
-  pythonpath_reduction.py
-  runConsole.py
-  runIDLparser
-  runSalomeNoServer.py
-  runSalome.py
+  parseConfigFile.py
+  PortManager.py
+  runSalomeCommon.py
   runSalomeOld.py
   runSalomeOnDemand.py
   runSalomeNoServer.py
   runSession.py
   runConsole.py
+  runRemote.py
   runTests.py
   ${CMAKE_CURRENT_BINARY_DIR}/salomeContextUtils.py
   salomeContext.py
   salome_utils.py
   searchFreePort.py
+  server.py
   setenv.py
   showNS.py
   waitContainers.py
   waitNS.py
   pythonpath_reduction.py
-  kernel_test.py
   )
-  
-  SET(PACKAGES
-  ${CMAKE_CURRENT_BINARY_DIR}/salomeContextUtils.py
-  addToKillList_impl.py
-  killSalome_impl.py
-  killSalomeWithPort_impl.py
-  launchConfigureParser.py
-  nameserver.py
-  NSparam_impl.py
-  ORBConfigFile_impl.py
-  orbmodule.py
-  parseConfigFile.py
-  PortManager.py
-  runConsole_impl.py
-  runRemote.py
-  runSalomeCommon.py
-  runSalome_impl.py
-  runSalomeOld_impl.py
-  runSalomeOnDemand_impl.py
-  runSalomeNoServer_impl.py
-  runSession.py
-  runTests.py
-  salome_utils.py
-  salomeContext_impl.py
-  searchFreePort.py
-  setenv_impl.py
-)
 
 SALOME_INSTALL_SCRIPTS("${SCRIPTS}" ${SALOME_INSTALL_SCRIPT_SCRIPTS})
-SALOME_INSTALL_SCRIPTS("${PACKAGES}" ${SALOME_KERNEL_INSTALL_PYTHON} DEF_PERMS)

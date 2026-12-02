@@ -37,7 +37,7 @@
 # specific tools by programmers that are not ten years experienced in
 # SALOME development).
 
-from salome.kernel import salome
+import salome
 from .deprecation import is_called_by_sphinx
 if not is_called_by_sphinx() and salome.lcc is None:
     try:
@@ -54,7 +54,7 @@ if not is_called_by_sphinx() and salome.lcc is None:
 # following instructions:
 #
 #   from omniORB import CORBA
-#   from salome.kernel.LifeCycleCORBA import LifeCycleCORBA
+#   from LifeCycleCORBA import LifeCycleCORBA
 #   orb = CORBA.ORB_init( [''], CORBA.ORB_ID )
 #   lcc = LifeCycleCORBA( orb )
 # 
@@ -108,7 +108,7 @@ def getComponent(componentName = "SalomeTestComponent",
 # Note that an alternative (and maybe better) method to get a component
 # is to use the module catalog. Here, we just use the catalog to get
 # the list of components defined in the current session.
-from salome.kernel import SALOME_ModuleCatalog
+import SALOME_ModuleCatalog
 
 ## Get the list of names of all %SALOME componenents register in
 #  the catalog.
@@ -124,7 +124,7 @@ def getComponentList():
         raise RuntimeError("Can't access module catalog")
     return catalog.GetComponentList()
 
-from salome.kernel import SALOMEDS
+import SALOMEDS
 ## Get a study to create SALOME study. 
 #  \warning you should use instead the variable salome.myStudy. 
 #  This function is given for illustration of usage of the naming service
@@ -235,7 +235,7 @@ def TEST_createObject():
     """
     WARNING: for this test, we need GEOM (used to create an object) 
     """
-    from salome.kernel import GEOM
+    import GEOM
     from salome.geom import geomBuilder
     geompy = geomBuilder.New()
 

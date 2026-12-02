@@ -32,7 +32,7 @@
 
 %pythoncode %{
 def myModuleCatalog(listOfCatalogs):
-  from . import SALOMEDS
+  import SALOMEDS
   import CORBA
   orb=CORBA.ORB_init([''])
   param = "::".join(["\"{}\"".format(elt) for elt in listOfCatalogs])

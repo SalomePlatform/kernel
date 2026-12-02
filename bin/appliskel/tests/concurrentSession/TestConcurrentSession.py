@@ -53,8 +53,8 @@ def session(args=None):
   if args is None:
     args = []
   try:
-    from salome.kernel import setenv_impl
-    setenv_impl.main(True)
+    import setenv
+    setenv.main(True)
     import runSession
     params, args = runSession.configureSession(args, exe="salome shell")
     return runSession.runSession(params, args)
@@ -69,8 +69,8 @@ def appli(args=None):
     args = []
   try:
     sys.argv = ['runSalome', '-t']
-    from salome.kernel import setenv_impl
-    setenv_impl.main(True, exeName="salome start")
+    import setenv
+    setenv.main(True, exeName="salome start")
     import runSalome
     runSalome.runSalome()
   except SystemExit as e:

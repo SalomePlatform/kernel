@@ -29,7 +29,7 @@
 /*! \file SALOME_Session.idl \brief file that contains interface of the session
  */
 
-module SALOME_CMOD
+module SALOME
 {
 /*! \brief State of the session
 

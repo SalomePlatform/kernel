@@ -18,7 +18,7 @@
 # See http://www.salome-platform.org/ or email : webmaster.salome@opencascade.com
 #
 
-## \defgroup salome_kernel_utils salome.kernel
+## \defgroup salome_kernel salome.kernel
 #  \{ 
 #  \details Package containing the KERNEL python utilities
 #  \defgroup deprecation
@@ -34,18 +34,14 @@
 #  \defgroup pyunittester
 #  \}
 
-from salome.kernel import version_and_config
-
 __all__ = [ "deprecation", "logger", "termcolor", "logconfig" ]
-__version__ = version_and_config.version
-__config_datetime__ = version_and_config.config_datetime
-
-del version_and_config
+__version__ = "@SALOMEKERNEL_GIT_SHA1@"
+__config_datetime__ = "@SALOMEKERNEL_CONFIG_TIME@"
 
 # WARN: This file SHOULD NOT import salome stuff so that modules of the
 # package could be used outside of a SALOME session context when
 # possible. For example logger.py, datamodeler.py, enumerate.py,
-# diclookup.py, ... does not need a SALOME_CMOD.running application.
+# diclookup.py, ... does not need a SALOME running application.
 
 #
 # ==============================================================================

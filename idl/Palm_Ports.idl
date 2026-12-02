@@ -21,7 +21,7 @@
 //
 
 //  File   : Palm_Ports.idl
-//  Author : Andre RIBES, EDF
+//  Author : André RIBES, EDF
 //
 #ifndef _PALM_PORTS_IDL_
 #define _PALM_PORTS_IDL_

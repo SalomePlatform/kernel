@@ -27,7 +27,7 @@
 Module salome_notebook gives access to Salome Notebook.
 """
 
-from salome.kernel import salome
+import salome
 
 class PseudoStudyForNoteBook:
 

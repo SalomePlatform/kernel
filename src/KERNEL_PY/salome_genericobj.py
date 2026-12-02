@@ -28,7 +28,7 @@
  The module must be imported before any other import of SALOME CORBA module
 """
 import omniORB
-from . import SALOME_CMOD
+import SALOME
 
 def mydel(self):
     self.UnRegister()
