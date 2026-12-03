@@ -83,6 +83,12 @@ class NamingServer(Server):
           # print("start omniNames -start " + aPort + " -logdir " + upath)
           self.CMD = ['omniNames', '-start' , aPort , '-nohostname', '-logdir' , os.path.realpath(upath), '-errlog', os.path.realpath(os.path.join(upath,'omniNameErrors.log'))]
           #os.system("start omniNames -start " + aPort + " -logdir " + upath)
+        elif sys.platform == "darwin":
+          # macOS: "hostname --all-ip-addresses" and "--ip-address" are GNU options,
+          # the BSD hostname of macOS rejects them ("illegal option"). The address
+          # computed in the Linux branch below is not used to build the command.
+          self.CMD = ['omniNames','-start' , aPort]
+          self.CMD += ['-logdir' , upath, '-errlog', upath+'/omniNameErrors.log']
         else:
           # get ip address on default interface (for instance eth0) to limit listening on this interface (cyber security request)
           from subprocess import check_output
