@@ -102,7 +102,24 @@ def __isPortUsed(port, config):
   return (port in busy_ports) or __isNetworkConnectionActiveOnPort(port)
 #
 
+def __isPortBoundDarwin(port):
+  # macOS: psutil.net_connections() raises AccessDenied unless run as root.
+  # The port is considered used if it cannot be bound (LISTEN, and also
+  # TIME_WAIT: a bit more conservative than the psutil realization).
+  import socket
+  s = socket.socket(AF_INET, SOCK_STREAM)
+  try:
+    s.bind(('', port))
+  except OSError:
+    return True
+  finally:
+    s.close()
+  return False
+#
+
 def __isNetworkConnectionActiveOnPort(port):
+  if sys.platform == 'darwin':
+    return __isPortBoundDarwin(port)
   # psutil realization
   return port in [c.laddr.port for c in psutil.net_connections(kind='inet') if \
       (c.family, c.type, c.status) == (AF_INET, SOCK_STREAM, "LISTEN")]

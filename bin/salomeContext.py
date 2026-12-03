@@ -194,6 +194,10 @@ class SalomeContext:
                 self.addToVariable("DYLD_FALLBACK_LIBRARY_PATH", value)
             else:
                 self.addToVariable("DYLD_LIBRARY_PATH", value)
+                # dlopen() of a library given without path (component engines,
+                # plugins) also looks in LD_LIBRARY_PATH, which SIP does not
+                # remove when a program is started through /bin/sh or /usr/bin/env
+                self.addToVariable("LD_LIBRARY_PATH", value)
         else:
             self.addToVariable("LD_LIBRARY_PATH", value)
 
@@ -408,6 +412,9 @@ class SalomeContext:
                 path_to_mesa_lib = os.path.join(configVarsDict[mesa_root_dir], "lib")
                 if os.name == "posix":
                     self.addToVariable("LD_LIBRARY_PATH", path_to_mesa_lib)
+                    if sys.platform == "darwin":
+                        # dyld reads DYLD_LIBRARY_PATH for the dependent libraries
+                        self.addToVariable("DYLD_LIBRARY_PATH", path_to_mesa_lib)
                 else:
                     self.addToVariable("PATH", path_to_mesa_lib)
 

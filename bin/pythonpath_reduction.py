@@ -43,6 +43,14 @@ def copy(src, dst):
 
 
 def copy_or_link(src, dst):
+    if sys.platform == 'darwin':
+        # macOS supports symbolic links too: same behaviour as Linux
+        if os.path.lexists(dst):
+            logger.warning('Destination link %r already exists and links to %r.' % (dst, os.readlink(dst) if os.path.islink(dst) else dst))
+            logger.warning('It is overwritten to %r' % (src))
+            remove(dst)
+        os.symlink(src, dst)
+        return
     if sys.platform in ('linux', 'linux2'):
         if os.path.exists(dst):
             current_dst = os.readlink(dst)

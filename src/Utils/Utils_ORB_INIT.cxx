@@ -37,6 +37,39 @@
 # include <vector>
 #include <mutex>
 
+#if defined(__APPLE__)
+#include <cstdlib>
+#include <omnithread.h>
+
+namespace
+{
+  // macOS: the default stack of a secondary thread is 512 KB (8 MB on Linux).
+  // CORBA calls (e.g. a mesh computation in a container) run in omniORB
+  // threads: give them a Linux-like stack. omni_thread::stacksize() is a
+  // process-wide default used for the threads spawned afterwards, so it is set
+  // when libOpUtil is loaded, before omniORB creates its threads, whoever
+  // initializes the ORB (C++ ORB_INIT or omniORBpy).
+  // SALOME_THREAD_STACK_SIZE_MB (>= 1) changes the size.
+  struct AppleOmniThreadStackSize
+  {
+    AppleOmniThreadStackSize()
+    {
+      unsigned long sizeMB = 8;
+      if ( const char* env = std::getenv( "SALOME_THREAD_STACK_SIZE_MB" ) )
+      {
+        long v = std::strtol( env, nullptr, 10 );
+        if ( v >= 1 )
+          sizeMB = (unsigned long) v;
+      }
+      const unsigned long size = sizeMB * 1024 * 1024; // multiple of the page size
+      if ( omni_thread::stacksize() < size )             // keep a larger value set elsewhere
+        omni_thread::stacksize( size );
+    }
+  };
+  const AppleOmniThreadStackSize theAppleOmniThreadStackSize;
+}
+#endif
+
 ORB_INIT::ORB_INIT( void ): _orb( CORBA::ORB::_nil() )
 {
 }

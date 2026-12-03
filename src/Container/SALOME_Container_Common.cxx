@@ -143,6 +143,9 @@ int container_common_main(int argc, char* argv[], std::unique_ptr<SALOME_NamingS
       setsig(SIGSEGV,&Handler);
       setsig(SIGFPE,&Handler);
       std::set_terminate(&terminateHandler);
+#if !defined(__APPLE__) // macOS (libc++): std::set_unexpected was removed in C++17
+      std::set_unexpected(&unexpectedHandler);
+#endif
     }
 #endif
 

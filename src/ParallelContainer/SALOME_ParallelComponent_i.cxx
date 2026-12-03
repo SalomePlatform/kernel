@@ -295,7 +295,13 @@ bool Engines_Parallel_Component_i::Kill_impl()
 #endif
     {
       RetVal = Killer( _ThreadId , SIGUSR2 ) ;
+#if defined(__APPLE__)
+      // pthread_t is a pointer on macOS: (pthread_t)-1 would still be seen as a
+      // running thread and given to pthread_kill()/pthread_cancel() later
+      _ThreadId = 0 ;
+#else
       _ThreadId = (pthread_t ) -1 ;
+#endif
     }
 
 #else
@@ -342,7 +348,13 @@ bool Engines_Parallel_Component_i::Stop_impl()
 #endif
     {
       RetVal = Killer( _ThreadId , 0 ) ;
+#if defined(__APPLE__)
+      // pthread_t is a pointer on macOS: (pthread_t)-1 would still be seen as a
+      // running thread and given to pthread_kill()/pthread_cancel() later
+      _ThreadId = 0 ;
+#else
       _ThreadId = (pthread_t ) -1 ;
+#endif
     }
 #else
   if ( _ThreadId > 0 && pthread_self().p != _ThreadId->p )

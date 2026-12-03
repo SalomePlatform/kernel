@@ -128,6 +128,9 @@ int main(int argc, char* argv[])
     setsig(SIGSEGV,&Handler);
     set_terminate(&terminateHandler);
     //set_terminate(__gnu_cxx::__verbose_terminate_handler);
+#if !defined(__APPLE__) // macOS (libc++): std::set_unexpected was removed in C++17
+    set_unexpected(&unexpectedHandler);
+#endif
   }
 #endif
 

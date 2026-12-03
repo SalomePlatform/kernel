@@ -35,16 +35,17 @@
 
 typedef void (*PVF)();
 
-// std::set_unexpected was removed in C++17 (dynamic exception specifications
-// no longer exist, so the unexpected handler can never be called).
-// Unexpect is kept as a no-op for source compatibility.
 class UTILS_EXPORT Unexpect { //save / retrieve unexpected exceptions treatment
   PVF old;
   public :
-#if __cplusplus >= 201703L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201703L)
+#if defined(__APPLE__)
+    // macOS (libc++): std::set_unexpected was removed in C++17 (dynamic exception
+    // specifications no longer exist, so the unexpected handler can never be
+    // called). Unexpect is kept as a no-op for source compatibility.
     Unexpect( PVF ) : old(nullptr) {}
   ~Unexpect() {}
-#elif !defined(WIN32)
+#else
+#ifndef WIN32
     Unexpect( PVF f ) 
       { old = std::set_unexpected(f); }
   ~Unexpect() { std::set_unexpected(old); }
@@ -53,6 +54,7 @@ class UTILS_EXPORT Unexpect { //save / retrieve unexpected exceptions treatment
       { old = ::set_unexpected(f); }
   ~Unexpect() { ::set_unexpected(old); }
 #endif
+#endif // __APPLE__
 };
 
 class UTILS_EXPORT Terminate {//save / retrieve terminate function

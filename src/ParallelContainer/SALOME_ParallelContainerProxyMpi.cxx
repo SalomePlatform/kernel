@@ -131,7 +131,12 @@ int main(int argc, char* argv[])
     std::cerr << "Unexpected: unexpected exception !"  << std::endl;
     setsig(SIGSEGV,&Handler);
     //set_terminate(&terminateHandler);
+#if defined(__APPLE__)
+    set_terminate(&terminateHandler); // __gnu_cxx:: is libstdc++ only (not in libc++)
+#else
     set_terminate(__gnu_cxx::__verbose_terminate_handler);
+    set_unexpected(&unexpectedHandler);
+#endif
   }
 #endif
 
