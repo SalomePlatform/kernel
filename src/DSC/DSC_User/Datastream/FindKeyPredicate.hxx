@@ -35,7 +35,11 @@
 #include "DisplayPair.hxx"
 
 template < typename T >
+#if defined(__APPLE__)
+struct FindKeyPredicate // std::unary_function was removed in C++17 (libc++)
+#else
 struct FindKeyPredicate : public std::unary_function < T, bool > 
+#endif
 {
   T _value;
   FindKeyPredicate(const T& value):_value(value){}
@@ -63,7 +67,11 @@ struct FindKeyPredicate : public std::unary_function < T, bool >
 // };
 
 template <typename T1, typename T2>
+#if defined(__APPLE__)
+struct FindKeyPredicate<  std::pair<T1,T2> >
+#else
 struct FindKeyPredicate<  std::pair<T1,T2> > : public std::unary_function < std::pair<T1,T2>, bool > 
+#endif
 {
   T1 _value;
   FindKeyPredicate(const T1 & value):_value(value){

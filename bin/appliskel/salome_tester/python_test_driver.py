@@ -34,6 +34,100 @@ def runTestBegin(command):
   p = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
   return p
 
+if sys.platform == 'darwin':
+  # macOS: the test is started in its own process group (see killTestProcessGroup)
+  def runTestBegin(command):
+    print("Running:", " ".join(command))
+    env = dict(os.environ)
+    # a Python process of the test receiving SIGABRT (see dumpTestProcesses) prints its stack
+    env.setdefault("PYTHONFAULTHANDLER", "1")
+    p = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True, env=env)
+    return p
+#
+
+if sys.platform == 'darwin':
+  def listSalomePorts():
+    """
+    macOS: ports of the SALOME sessions of the current user (one pidict file per port).
+    """
+    import re
+    from killSalomeWithPort import getPiDict
+    ports = set()
+    for hidden in (True, False):
+      pidict_t = getPiDict(port='#####', hidden=hidden)
+      rex = re.compile('^' + re.escape(os.path.basename(pidict_t)).replace(re.escape('#####'), r'(\d+)'))
+      with suppress(OSError):
+        for fname in os.listdir(os.path.dirname(pidict_t)):
+          m = rex.match(fname)
+          if m:
+            ports.add(m.group(1))
+    return ports
+
+  def killNewSalomePorts(portsBefore):
+    """
+    macOS: kill the SALOME sessions started by the test. Their servers are
+    daemonized (setsid) so they are not in the process group of the test.
+    Only when SALOME_TEST_KILL_NEW_PORTS=1 (tests run with RUN_SERIAL).
+    """
+    from killSalomeWithPort import killMyPort
+    newPorts = sorted(listSalomePorts() - portsBefore)
+    if newPorts:
+      print("Kill SALOME sessions left by the test on ports:", " ".join(newPorts))
+      with suppress(Exception):
+        killMyPort(*newPorts)
+
+  def dumpTestProcesses(pgid):
+    """
+    macOS: on timeout, show the processes of the test (process group and
+    descendants) and ask the Python ones to print where they are stuck.
+    """
+    ps = subprocess.run(["ps", "-axo", "pid=,ppid=,pgid=,stat=,etime=,command="],
+                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True).stdout
+    procs = []
+    for line in ps.splitlines():
+      fields = line.split(None, 5)
+      if len(fields) == 6:
+        procs.append((int(fields[0]), int(fields[1]), int(fields[2]), fields[3], fields[4], fields[5]))
+    tree = {pgid}
+    changed = True
+    while changed:
+      changed = False
+      for pid, ppid, grp, _, _, _ in procs:
+        if pid not in tree and (grp == pgid or ppid in tree):
+          tree.add(pid)
+          changed = True
+    print("Processes of the test at timeout (pid ppid pgid stat elapsed command):")
+    for pid, ppid, grp, stat, etime, cmd in procs:
+      if pid in tree:
+        print("  %6d %6d %6d %-5s %11s %s" % (pid, ppid, grp, stat, etime, cmd[:300]))
+    for pid, _, _, stat, _, cmd in procs:
+      if pid in tree and "python" in cmd.lower() and not stat.startswith("Z"):
+        with suppress(ProcessLookupError, PermissionError):
+          os.kill(pid, signal.SIGABRT) # PYTHONFAULTHANDLER : stack printed on stderr
+#
+
+if sys.platform == 'darwin':
+  def killTestProcessGroup(process, grace=5):
+    """
+    macOS: SIGTERM to the whole process group of the test, then SIGKILL to what
+    remains. The test runs in its own process group (start_new_session), so the
+    processes it started (containers, background scripts...) are killed too,
+    even when they outlive the test itself or when the timeout is reached.
+    """
+    import time
+    if process is None:
+      return
+    with suppress(ProcessLookupError, PermissionError):
+      os.killpg(process.pid, signal.SIGTERM)
+    for _ in range(int(grace*10)):
+      if process.poll() is not None:
+        break
+      time.sleep(0.1)
+    time.sleep(0.5) # let the other members of the group handle SIGTERM
+    with suppress(ProcessLookupError, PermissionError):
+      os.killpg(process.pid, signal.SIGKILL)
+#
+
 def runTestEffective(process):
   out, err = process.communicate()
   res = process.returncode
@@ -96,6 +190,20 @@ def timeoutHandler(signum, frame):
   raise TimeoutException()
 #
 
+if sys.platform == 'darwin':
+  def timeoutHandler(signum, frame):
+    # macOS: kill the whole process group of the test, not only its first process
+    timeoutHandler.fired = True
+    if subPIDToKill:
+      with suppress(Exception):
+        import time
+        dumpTestProcesses(subPIDToKill)
+        time.sleep(3) # let faulthandler write the stacks
+      with suppress(ProcessLookupError, PermissionError):
+        os.killpg(subPIDToKill, signal.SIGTERM)
+    raise TimeoutException()
+#
+
 if __name__ == "__main__":
   timeout_delay = sys.argv[1]
   args = sys.argv[2:]
@@ -130,6 +238,12 @@ if __name__ == "__main__":
     signal.signal(signal.SIGALRM, timeoutHandler)
 
   res = 1
+  if sys.platform == 'darwin':
+    process = None
+    portsBefore = None
+    if os.environ.get("SALOME_TEST_KILL_NEW_PORTS") == "1":
+      with suppress(Exception):
+        portsBefore = listSalomePorts()
   try:
     process = runTestBegin(test_and_args)
     subPIDToKill = process.pid
@@ -141,6 +255,18 @@ if __name__ == "__main__":
     import traceback
     traceback.print_exc()
     pass
+  if sys.platform == 'darwin':
+    # kill the test and everything it started (timeout reached or leftovers)
+    with suppress(Exception):
+      killTestProcessGroup(process)
+    if getattr(timeoutHandler, 'fired', False) and process is not None:
+      # output of the test until the timeout (otherwise lost), with the stacks
+      with suppress(Exception):
+        out, err = process.communicate(timeout=10)
+        print(out.decode('utf_8', errors='ignore') if out else '')
+        print(err.decode('utf_8', errors='ignore') if err else '', file=sys.stderr)
+    if portsBefore is not None:
+      killNewSalomePorts(portsBefore)
   if sys.platform == 'win32':
     timer.cancel()
   print("Exit test with status code:", res)

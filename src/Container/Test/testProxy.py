@@ -133,6 +133,11 @@ ret = os.getcwd()
             #
             ret2 = ret2[0]
             ret3 = pickle.loads( SALOME_PyNode.SeqByteReceiver(ret2).data() )
+            import sys
+            if sys.platform == 'darwin':
+                # macOS: /var is a symbolic link to /private/var and os.getcwd() in
+                # the container returns the resolved path: same directory
+                ret3, tmpdirname = os.path.realpath(ret3), os.path.realpath(str(tmpdirname))
             self.assertEqual(ret3,str(tmpdirname)) # key point
             #
             cont.Shutdown()
