@@ -420,8 +420,8 @@ class BackTraceFormatter(logging.Formatter):
             if inspect.getsourcefile(frame) != logging.__file__:
                 break
         record.msg = "{} ( callsite is {} of file \"{}\" at line {} )".format(record.msg, frame.f_code.co_name,inspect.getsourcefile(frame),inspect.getlineno(frame) )
-        return logging.Formatter.format(self, record)     
-    
+        return logging.Formatter.format(self, record)
+
 def positionVerbosityOfLogger( verboseLevel ):
     from packaging import version
     current_version = version.parse("{}.{}".format(sys.version_info.major,sys.version_info.minor))

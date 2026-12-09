@@ -32,7 +32,7 @@ import runSalomeCommon
 import runSalomeNoServer
 import setenv
 from killSalome import killAllPorts
-from launchConfigureParser import on_demand_nam, verbosity_nam
+from launchConfigureParser import verbosity_nam
 from server import process_id
 logger = logging.getLogger()
 
@@ -177,14 +177,6 @@ def main(exeName=None):
     kill_salome(args)
     # --
 
-    # Setup extension's env in salome on demand case
-    if args[on_demand_nam]:
-        import runSalomeOnDemand
-        runSalomeOnDemand.set_ext_env()
-        # Reset up module_list and modules_root_dir, if we dont want to define SalomeAppConfig on salome.py.
-        # We must remove the "else" on "if os.sys.platform == 'win32':" in launcheConfigureParser.py too.
-        args, _, __ = setenv.get_config(exeName=exeName, keepEnvironment=keep_env)
-
     setenv.set_env(args, modules_list, modules_root_dir, keepEnvironment=keep_env)
     ior_fakens_filename = useSalome(args, modules_list, modules_root_dir)
     # Management of -t <script.py>
@@ -219,15 +211,16 @@ def foreGround(args, ior_fakens_filename):
     nbtot = 200
     nb = 0
     if ior_fakens_filename is None:
-        logger.warn("No file set to host IOR of the fake naming server")
+        logger.warning("No file set to host IOR of the fake naming server")
         return
     if not os.path.exists(ior_fakens_filename):
-        logger.warn("No file {} set to host IOR of the fake naming server does not exit !")
+        logger.warning("No file {} set to host IOR of the fake naming server does not exit !")
         return
     import psutil
     from time import sleep
     import CORBA
-    #import Engines
+    # do not comment following lines to downcast safely orb.string_to_object(ior_fakens.Resolve("/Kernel/Session").decode())
+    import Engines
     import SALOME
     orb = CORBA.ORB_init([''], CORBA.ORB_ID)
     ior_fakens = None
@@ -322,7 +315,6 @@ def runSalome():
     args, ior_fakens_filename = main()
     # --
     test = args['gui'] and args['session_gui']
-    test = test and not args[on_demand_nam]
     test = test or args['wake_up_session']
     # --
     # The next test covers the --pinter option or if var PYTHONINSPECT is set

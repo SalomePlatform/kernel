@@ -42,17 +42,40 @@ import importlib.util
 import fnmatch
 import re
 
-# Usually logging verbosity is set inside bin/runSalomeCommon.py when salome is starting.
-# Here we do just the same for a case if we call this package stand alone.
-FORMAT = '%(levelname)s : %(asctime)s : [%(filename)s:%(funcName)s:%(lineno)s] : %(message)s'
-logging.basicConfig(format=FORMAT, level=logging.DEBUG)
-logger = logging.getLogger()
+logger = None
 
-# SalomeContext sets the logging verbosity level on its own,
-# and we put it here, so it doesn't override the local format above.
-#pylint: disable=wrong-import-position
-import salomeContext
-#pylint: enable=wrong-import-position
+def get_logger():
+    global logger
+    if logger is None:
+        # Usually logging verbosity is set inside bin/runSalomeCommon.py when salome is starting.
+        # Here we do just the same for a case if we call this package stand alone.
+        FORMAT = '%(levelname)s : %(asctime)s : [%(filename)s:%(funcName)s:%(lineno)s] : %(message)s'
+        SOD_DEBUG = os.getenv("SOD_DEBUG")
+        if SOD_DEBUG:
+            logging.basicConfig(format=FORMAT, level=logging.DEBUG)
+        else:
+            logging.basicConfig(format=FORMAT, level=logging.INFO)
+        logger = logging.getLogger()
+    return logger
+
+def position_verbosity_level( verbosityLevel : str ):
+    verbosityMap = {"ERROR" : logging.ERROR, "WARNING" : logging.WARNING, "INFO" : logging.INFO, "DEBUG" : logging.DEBUG}
+    try:
+        zeLev = verbosityMap[ verbosityLevel ]
+    except Exception as e:
+        raise RuntimeError( f"positionVerbosityLevel Error : Possibilities are : {list( verbosityMap.keys() )}" ) from e
+    get_logger().setLevel( zeLev )
+
+# version of extension metadata model
+ModelVersion = "1.0.0"
+
+EXT_DFT_STORE_ZONE = "ext_pkg"
+EXT_MNG_DIR = "ext_mng"
+DFILES_DIR = os.path.join(EXT_MNG_DIR,"metadata")
+CFILES_DIR = os.path.join(EXT_MNG_DIR,"control_files")
+ENVFILES_DIR = os.path.join(EXT_MNG_DIR,"env")
+POSTINSTALL_DIR = os.path.join(EXT_MNG_DIR,"postinstall")
+CONFIGINFO_DIR = os.path.join(EXT_MNG_DIR,"config_info")
 
 SALOME_EXTDIR = '__SALOME_EXT__'
 ARCFILE_EXT = 'salomex'
@@ -61,55 +84,31 @@ CFILE_EXT = 'salomexc'
 DFILE_EXT = 'salomexd'
 PYFILE_EXT = 'py'
 ENVPYFILE_SUF = '_env.py'
+INSTALLFILE_EXT = 'post_install'
+PREBUILD_EXT = 'pre_extension'
+
+GETSHA1_EXT = '_get_sha1.py'
+MODSHA1_KEY = 'softwareunit'
+BUILDTOOLSHA1_KEY = 'buildtool'
+sha1pool_file = f'_{MODSHA1_KEY}.json'
+sha1buildtool_file = f"_{BUILDTOOLSHA1_KEY}.json"
 
 EXTNAME_KEY = 'name'
+EXTVERSION_KEY = 'version'
+EXTOS_ID = "os_id"
 EXTDESCR_KEY = 'descr'
 EXTDEPENDSON_KEY = 'depends_on'
 EXTAUTHOR_KEY = 'author'
-EXTCOMPONENT_KEY = 'components'
+EXTISGUI_KEY = 'salomegui'
+EXTSMOGULENAME_KEY = 'salomemodule_name'
+License_KEY = 'license'
+MODELVERSION_KEY = 'modelversion'
+EXTSUFFIX_KEY = "suffix"
+EXTDEPENDSONREMOVE_KEY = "depends_on_removed"
 
-
-def create_salomexd(name, descr='', depends_on=None, author='', components=None):
-    """
-    Create a basic salomexd file from provided args.
-    Current version is a json file with function args as the keys.
-
-    Args:
-        name - the name of the corresponding salome extension.
-        depends_on - list of the modules that current extension depends on.
-        author - an author of the extension.
-        components - the names of the modules those current extension was built from.
-
-    Returns:
-        None
-    """
-
-    logger.debug('Create salomexd file...')
-
-    if depends_on is None:
-        depends_on = []
-
-    if components is None:
-        components = []
-
-    json_string = json.dumps(
-        {
-            EXTNAME_KEY: name,
-            EXTDESCR_KEY: descr,
-            EXTDEPENDSON_KEY: depends_on,
-            EXTAUTHOR_KEY: author,
-            EXTCOMPONENT_KEY: components
-        },
-        indent=4
-    )
-
-    try:
-        with open(name + '.' + DFILE_EXT, "w", encoding="utf-8") as file:
-            file.write(json_string)
-
-    except OSError:
-        logger.error(format_exc())
-
+EXTDEPNAME_KEY = 'name'
+EXTDEPVERSION_KEY = 'version'
+DKEY_LIST = [ EXTNAME_KEY, EXTDESCR_KEY, EXTDEPENDSON_KEY, EXTAUTHOR_KEY, EXTSMOGULENAME_KEY, EXTISGUI_KEY ]
 
 def read_salomexd(file_path):
     """
@@ -124,16 +123,15 @@ def read_salomexd(file_path):
         A dictionary that represents the content of the salomexd file.
     """
 
-    logger.debug('Read salomexd file %s', file_path)
+    get_logger().debug('Read salomexd file %s', file_path)
 
     try:
         with open(file_path, 'r', encoding='UTF-8') as file:
             return json.load(file)
 
     except OSError:
-        logger.error(format_exc())
+        get_logger().error(format_exc())
         return {}
-
 
 def value_from_salomexd(file_path, key):
     """
@@ -149,12 +147,25 @@ def value_from_salomexd(file_path, key):
 
     file_content = read_salomexd(file_path)
     if key in file_content and file_content[key]:
-        logger.debug('Key: %s, value: %s', key, file_content[key])
+        get_logger().debug('Key: %s, value: %s', key, file_content[key])
         return file_content[key]
 
-    logger.warning('Cannot get a value for key %s in salomexd file %s', key, file_path)
+    get_logger().debug('Cannot get a value for key %s in salomexd file %s', key, file_path)
     return None
 
+def get_module_name(salome_root, salomex_name):
+    """
+    Get salome module name from salomexd. If salome module name is not declared, the extension name will be given
+    Normally, the extension name declared in the salomexd is the same of extension config files name (salomexd, salomexb, _env.py)
+
+    Args:
+        install_dir - directory where the given extension is installed.
+        salomex_name - the given extension's name.
+    """
+    module_name = ext_info_bykey(salome_root, salomex_name, EXTSMOGULENAME_KEY)
+    if not module_name:
+        get_logger().debug(f'salomemodule_name is not declared in {salomex_name}.salomexd .')
+    return module_name
 
 def ext_info_bykey(salome_root, salomex_name, key):
     """
@@ -176,32 +187,6 @@ def ext_info_bykey(salome_root, salomex_name, key):
     return None
 
 
-def create_salomexb(name, included):
-    """
-    Create a salomexb file from a list of included file names.
-    For example:
-    */*.py
-    doc/*.html
-    doc/*.jp
-
-    Args:
-        name - the name of the corresponding salome extension.
-        included - list of the directories those must be included inside a salomex.
-
-    Returns:
-        None
-    """
-
-    logger.debug('Create salomexb file...')
-
-    try:
-        with open(name + '.' + BFILE_EXT, "w", encoding="utf-8") as file:
-            file.write('\n'.join(included[0:]))
-
-    except OSError:
-        logger.error(format_exc())
-
-
 def read_salomexb(file_path):
     """
     Returns a content af a salomexb file as a list of strings.
@@ -216,14 +201,13 @@ def read_salomexb(file_path):
         corresponding salomex archive file.
     """
 
-    logger.debug('Read salomexb file %s', file_path)
-
+    get_logger().debug('Read salomexb file %s', file_path)
     try:
         with open(file_path, 'r', encoding='UTF-8') as file:
             return [line.rstrip() for line in file]
 
     except OSError:
-        logger.error(format_exc())
+        get_logger().error(format_exc())
         return []
 
 
@@ -267,7 +251,7 @@ def filter_to_regex(dir_path, filter_patterns):
                  SMESH/share/salome/resources/smesh/padderdata/ferraill.med
     """
 
-    logger.debug('Convert given filter to regex...')
+    get_logger().debug('Convert given filter to regex...')
 
     # On Windows, it converts forward slashes to backward slashes.
     norm_filter = [os.path.normpath(pat) for pat in filter_patterns]
@@ -279,7 +263,7 @@ def filter_to_regex(dir_path, filter_patterns):
         for pat
         in norm_filter])
 
-    logger.debug('Regex pattern: %s', regex_pattern)
+    get_logger().debug('Regex pattern: %s', regex_pattern)
 
     return regex_pattern
 
@@ -298,7 +282,7 @@ def list_files_filter(dir_path, filter_patterns):
         files_rel - a list of relative paths to selected files.
     """
 
-    logger.debug('Get list of files to add into archive...')
+    get_logger().debug('Get list of files to add into archive...')
 
     regex_pattern = filter_to_regex(dir_path, filter_patterns)
 
@@ -311,7 +295,7 @@ def list_files_filter(dir_path, filter_patterns):
             filename_rel = os.path.relpath(filename_abs, dir_path)
 
             if re.match(regex_pattern, filename_rel):
-                logger.debug('File name %s matches pattern', filename_rel)
+                get_logger().debug('File name %s matches pattern', filename_rel)
                 files_abs.append(filename_abs)
                 files_rel.append(filename_rel)
 
@@ -331,7 +315,7 @@ def list_files_ext(dir_path, ext):
         A list of absolute paths to selected files.
     """
 
-    logger.debug('Get list of files with extension %s...', ext)
+    get_logger().debug('Get list of files with extension %s...', ext)
 
     dot_ext = '.' + ext
     return [os.path.join(dir_path, f) for f in os.listdir(dir_path) if f.endswith(dot_ext)]
@@ -362,11 +346,11 @@ def isvalid_filename(filename, extension):
         True if the given filename is valid for given extension.
     """
 
-    logger.debug('Check if the filename %s exists and has an extension %s', filename, extension)
+    get_logger().debug('Check if the filename %s exists and has an extension %s', filename, extension)
 
     # First do we even have something to check here
     if filename == '' or extension == '':
-        logger.error('A filename and extension cannot be empty! Args: filename=%s, extension=%s',
+        get_logger().error('A filename and extension cannot be empty! Args: filename=%s, extension=%s',
             filename, extension)
         return False
 
@@ -374,7 +358,7 @@ def isvalid_filename(filename, extension):
     _, ext = os.path.splitext(filename)
     ext = ext.lstrip('.')
     if ext != extension:
-        logger.error('The filename %s doesnt have a valid extension! \
+        get_logger().error('The filename %s doesnt have a valid extension! \
             The valid extension must be: %s, but get: %s',
             filename, extension, ext)
         return False
@@ -382,15 +366,15 @@ def isvalid_filename(filename, extension):
     # Check if the file base name is not empty
     base_name = os.path.basename(filename)
     if base_name == '':
-        logger.error('The file name %s has an empty base name!', filename)
+        get_logger().error('The file name %s has an empty base name!', filename)
         return False
 
     # Check if a file with given filename exists
     if not os.path.isfile(filename):
-        logger.error('The filename %s is not an existing regular file!', filename)
+        get_logger().error('The filename %s is not an existing regular file!', filename)
         return False
 
-    logger.debug('Filename %s exists and has an extension %s', filename, extension)
+    get_logger().debug('Filename %s exists and has an extension %s', filename, extension)
     return True
 
 
@@ -405,23 +389,23 @@ def isvalid_dirname(dirname):
         True if the given dirname is valid.
     """
 
-    logger.debug('Check if the dirname %s exists', dirname)
+    get_logger().debug('Check if the dirname %s exists', dirname)
 
     # First do we even have something to check here
     if dirname == '':
-        logger.error('A dirname argument cannot be empty! dirname=%s', dirname)
+        get_logger().error('A dirname argument cannot be empty! dirname=%s', dirname)
         return False
 
     # Check if a file with given filename exists
     if not os.path.isdir(dirname):
-        logger.error('The dirname %s is not an existing regular file!', dirname)
+        get_logger().error('The dirname %s is not an existing regular file!', dirname)
         return False
 
-    logger.debug('Directory %s exists', dirname)
+    get_logger().debug('Directory %s exists', dirname)
     return True
 
 
-def list_dependants(install_dir, salomex_name):
+def list_dependants(install_dir, salomex_name, visited = None):
     """
     Checks if we have installed extensions those depend on a given extension.
 
@@ -433,9 +417,17 @@ def list_dependants(install_dir, salomex_name):
         True if the given extension has dependants.
     """
 
-    logger.debug('Check if there are other extensions that depends on %s...', salomex_name)
+    if visited == None:
+        visited = set()
+
+    if salomex_name in visited:
+        return []
+
+    visited.add(salomex_name)
+
+    get_logger().debug('Check if there are other extensions that depends on %s...', salomex_name)
     dependants = []
-    salomexd_files = list_files_ext(install_dir, DFILE_EXT)
+    salomexd_files = list_files_ext(os.path.join(install_dir,DFILES_DIR), DFILE_EXT)
 
     for salomexd_file in salomexd_files:
         dependant_name, _ = os.path.splitext(os.path.basename(salomexd_file))
@@ -444,20 +436,25 @@ def list_dependants(install_dir, salomex_name):
         if dependant_name == salomex_name:
             continue
 
-        logger.debug('Check dependencies for %s...', salomexd_file)
+        get_logger().debug('Check dependencies for %s...', salomexd_file)
         salomexd_content = read_salomexd(salomexd_file)
 
         if EXTDEPENDSON_KEY in salomexd_content and salomexd_content[EXTDEPENDSON_KEY]:
             depends_on = salomexd_content[EXTDEPENDSON_KEY]
-            logger.debug('List of dependencies: %s', depends_on)
+            depends_on_no_version = [ext["name"] for ext in depends_on ]
+            get_logger().debug('List of dependencies: %s', depends_on_no_version)
 
-            if salomex_name in depends_on:
+            if salomex_name in depends_on_no_version:
                 dependants.append(dependant_name)
 
     if len(dependants) > 0:
-        logger.debug('Followed extensions %s depend on %s',
+        get_logger().debug('Followed extensions %s depend on %s',
             dependants, salomex_name)
-
+    for ext in dependants:
+        recursivedependants = list_dependants(install_dir, ext, visited)
+        if recursivedependants:
+            dependants += recursivedependants
+    dependants = list(set(dependants))
     return dependants
 
 
@@ -487,13 +484,13 @@ def find_file(directory, file_name):
         Abs path if the file exist, otherwise None.
     """
 
-    logger.debug('Try to find %s file in %s...', file_name, directory)
+    get_logger().debug('Try to find %s file in %s...', file_name, directory)
     file = os.path.join(directory, file_name)
     if os.path.isfile(file):
-        logger.debug('File %s exists.', file)
+        get_logger().debug('File %s exists.', file)
         return file
 
-    logger.debug('File %s doesnt\'t exist. Return None.', file)
+    get_logger().debug('File %s doesnt\'t exist. Return None.', file)
     return None
 
 
@@ -509,7 +506,7 @@ def find_salomexd(install_dir, salomex_name):
         Abs path if the file exist, otherwise None.
     """
 
-    return find_file(install_dir, salomex_name + '.' + DFILE_EXT)
+    return find_file(install_dir, os.path.join(DFILES_DIR, salomex_name + '.' + DFILE_EXT))
 
 
 def find_salomexc(install_dir, salomex_name):
@@ -524,7 +521,7 @@ def find_salomexc(install_dir, salomex_name):
         Abs path if the file exist, otherwise None.
     """
 
-    return find_file(install_dir, salomex_name + '.' + CFILE_EXT)
+    return find_file(install_dir, os.path.join(CFILES_DIR, salomex_name + '.' + CFILE_EXT))
 
 
 def find_envpy(install_dir, salomex_name):
@@ -539,7 +536,22 @@ def find_envpy(install_dir, salomex_name):
         Abs path if the file exist, otherwise None.
     """
 
-    return find_file(install_dir, salomex_name + ENVPYFILE_SUF)
+    return find_file(install_dir, os.path.join(ENVFILES_DIR, salomex_name + ENVPYFILE_SUF))
+
+
+def find_postinstall(install_dir, salomex_name):
+    """
+    Finds a _env.py file for the given extension.
+
+    Args:
+        install_dir - path to directory to check.
+        salomex_name - extension's name.
+
+    Returns:
+        Abs path if the file exist, otherwise None.
+    """
+
+    return find_file(install_dir, os.path.join(POSTINSTALL_DIR, salomex_name + '.' +INSTALLFILE_EXT))
 
 
 def module_from_filename(filename):
@@ -559,66 +571,24 @@ def module_from_filename(filename):
 
     spec = importlib.util.spec_from_file_location(module_name, filename)
     if not spec:
-        logger.error('Could not get a spec for %s file!')
+        get_logger().error('Could not get a spec for %s file!')
         return None
 
     module = importlib.util.module_from_spec(spec)
     if not module:
-        logger.error('Could not get a module for %s file!')
+        get_logger().error('Could not get a module for %s file!')
         return None
 
     sys.modules[module_name] = module
 
-    logger.debug('Execute %s module', module_name)
+    get_logger().debug('Execute %s module', module_name)
     if not spec.loader:
-        logger.error('spec.loader is None for %s file!')
+        get_logger().error('spec.loader is None for %s file!')
         return None
 
     spec.loader.exec_module(module)
 
     return module
-
-
-def set_selext_env(install_dir, salomex_name, context=None):
-    """
-    Finds and run _env.py file for the given extension.
-
-    Args:
-        install_dir - path to directory to check.
-        salomex_name - extension's name.
-        context - SalomeContext object.
-
-    Returns:
-        True if an envpy file was found and run its init func.
-    """
-
-    logger.debug('Set an env for salome extension: %s...', salomex_name)
-
-    # Set the root dir as env variable
-    if not context:
-        context = salomeContext.SalomeContext(None)
-        context.setVariable('SALOME_APPLICATION_DIR', install_dir, overwrite=False)
-
-    # Find env file
-    ext_envpy = find_envpy(install_dir, salomex_name)
-    if not ext_envpy:
-        return False
-
-    # Get a module
-    envpy_module = module_from_filename(ext_envpy)
-    if not envpy_module:
-        return False
-
-    # Set env if we have something to set
-    ext_dir = os.path.join(install_dir, SALOME_EXTDIR)
-    if hasattr(envpy_module, 'init'):
-        envpy_module.init(context, ext_dir)
-        return True
-    else:
-        logger.warning('Env file %s doesnt have init func:!', ext_envpy)
-
-    logger.warning('Setting an env for salome extension %s failed!', salomex_name)
-    return False
 
 
 def get_app_root(levels_up=5):
@@ -633,7 +603,7 @@ def get_app_root(levels_up=5):
     """
 
     app_root = str(Path(__file__).resolve().parents[levels_up - 1])
-    logger.debug('App root: %s', app_root)
+    get_logger().debug('App root: %s', app_root)
 
     return app_root
 
@@ -653,17 +623,186 @@ def check_if_installed(install_dir, salomex_name):
         salomexd, salomexc file names.
     """
 
-    logger.debug('Check if %s extension is installed in %s...', salomex_name, install_dir)
+    get_logger().debug('Check if %s extension is installed in %s...', salomex_name, install_dir)
 
     salomexd = find_salomexd(install_dir, salomex_name)
     if not salomexd:
-        logger.debug('Extension has been already removed or %s file was deleted by mistake. '
+        get_logger().debug('Extension has been already removed or %s file was deleted by mistake. '
             'In the former case we can use %s file to clean up.', DFILE_EXT, CFILE_EXT)
 
     salomexc = find_salomexc(install_dir, salomex_name)
     if salomexc:
-        logger.debug('An extension %s IS installed.', salomex_name)
+        get_logger().debug('An extension %s IS installed.', salomex_name)
     else:
-        logger.debug('An extension %s IS NOT installed.', salomex_name)
+        get_logger().debug('An extension %s IS NOT installed.', salomex_name)
 
     return salomexd, salomexc
+
+def findReplace(directory, find, replace, filePattern):
+    for path, dirs, files in os.walk(os.path.abspath(directory)):
+        for filename in fnmatch.filter(files, filePattern):
+            filepath = os.path.join(path, filename)
+            with open(filepath) as f:
+                s = f.read()
+            for s_find in re.findall(find,s):
+                s = s.replace(s_find, replace)
+            with open(filepath, "w") as f:
+                f.write(s)
+
+def get_OS_ID():
+    """
+    Get identification of operating system
+
+    return: on Linux: <id>_<version_number> (Ex: debian_12)
+            on Windows: windows
+    """
+    os_name = sys.platform
+    if os_name  == "linux":
+        import distro
+        return distro.id() + "_" + distro.version()
+    else:
+        return os_name
+
+def get_salome_version():
+    """
+    Get SALOME APP version from SALOME_APPLICATION_DIR/__RUN_SALOME__/bin/salome/VERSION
+    """
+    salome_app_dir = os.getenv( "SALOME_APPLICATION_DIR" )
+    if salome_app_dir:
+        try:
+            filename = os.path.join(salome_app_dir, "__RUN_SALOME__","bin","salome","VERSION")
+            f = open( filename )
+            data = f.readlines()
+            f.close()
+            for l in data:
+                if l.strip().startswith("#") or ":" not in l: continue
+                key = ":".join( l.split( ":" )[ :-1 ] ).strip()
+                val = l.split( ":" )[ -1 ].strip()
+                if "salomeapp" in key.lower():
+                    return val
+        except Exception:
+            pass
+    return ""
+
+def list_dep_tobe_removed(salome_root,salomex_name, recursively = False):
+    """
+    Get salome module components list from salomexd.
+
+    Args:
+        salome_root - directory where the given extension is installed.
+        salomex_name - the given extension's name.
+    """
+    ext_list = ext_info_bykey(salome_root, salomex_name, EXTDEPENDSONREMOVE_KEY)
+    if type(ext_list) != list:
+        get_logger().debug(f'{EXTDEPENDSONREMOVE_KEY} is not well declared as list in {salomex_name}.salomexd .')
+        return None
+    if not ext_list:
+        return None
+    removed_ext_list = [comp for comp in ext_list if check_if_installed(salome_root,comp)[1]]
+    if recursively:
+        sub_removed_list = []
+        for ext in removed_ext_list:
+            el_removed_list = list_dep_tobe_removed(salome_root, ext, recursively)
+            if el_removed_list:
+                sub_removed_list += el_removed_list
+
+        removed_ext_list += sub_removed_list
+    removed_ext_list = list(set(removed_ext_list))
+
+    return removed_ext_list
+
+def update_runpath(binaries_path : list, old_new_paths : dict):
+    """
+    :param binaries_path: list of strings to exectables to patch runpathes
+    :param old_new_paths: dictionary { "SALOMEBOOTSTRAP/__RUN_SALOME__/lib/salome": "__RUN_SALOME__/lib/salome", "../../../hdf5/lib": "../../lib" }
+    """
+    import subprocess
+    try:
+        for bin_path in binaries_path:
+            # Check if the binary exists
+            if not os.path.exists(bin_path):
+                raise FileNotFoundError(f"Binary not found: {bin_path}")
+
+                # Dictionary of path replacements: old partial path -> new path
+            # Read the current RUNPATH of the binary using chrpath
+            result = subprocess.run(
+                ["chrpath", "-l", bin_path],
+                capture_output=True,
+                text=True,
+                check=True
+            )
+            runpath_line = result.stdout.strip()
+            # Split the RUNPATH string into individual paths
+            current_paths = runpath_line.split('=')[1].split(':')
+            # For each path in the current RUNPATH, replace any matching old path with the new path
+            new_paths = [
+                next((p.replace(old, new) for old, new in old_new_paths.items() if old in p), p)
+                for p in current_paths
+            ]
+            new_rpath = ':'.join(new_paths)
+            # Apply the new RUNPATH to the binary using chrpath
+            subprocess.run(["chrpath", "-r", new_rpath, bin_path], check=True)
+
+    except FileNotFoundError as e:
+        get_logger().error(e)
+    except subprocess.CalledProcessError as e:
+        # Catch errors from subprocess (e.g., chrpath failure)
+        get_logger().error(f"Error while modifying RUNPATH: {e}")
+
+def remove_file_pattern_in_tree( module_dir : str, pattern : str ):
+    """
+    Docstring for remove_file_pattern_in_tree
+    """
+    import shutil
+    import fnmatch
+    for root, dirs, files in os.walk(module_dir, topdown=False):
+        for name in files:
+            if fnmatch.fnmatch(name, pattern):
+                file_path = os.path.join(root, name)
+                get_logger().debug( f"Remove {file_path!r} file from packaging" )
+                os.remove(file_path)
+
+        for name in dirs:
+            if fnmatch.fnmatch(name, pattern):
+                dir_path = os.path.join(root, name)
+                get_logger().debug( f"Remove {file_path!r} directory from packaging" )
+                shutil.rmtree(dir_path)
+
+def salometest_dir_correction(module_orig_dir):
+    """
+    move test directory under test/module_name
+    :param module_orig_dir: path to MODULE_ROOT_DIR
+    """
+    import glob, shutil
+    from tempfile import TemporaryDirectory
+
+    mod_name = os.path.basename(module_orig_dir)
+    test_dir = os.path.join(module_orig_dir,"bin","salome","test")
+    if not os.path.isdir(test_dir):
+        get_logger().debug(f"salome test directory is not found in {module_orig_dir}")
+        return
+
+    contain_test_dir = glob.glob(os.path.join(test_dir,"*"))
+    if len(contain_test_dir) == 1 and os.path.isdir(contain_test_dir[0]):
+        get_logger().debug(f"salome test directory of {mod_name} contain only one folder. Appending a sub-testfolder is no need in this case")
+        return
+    tmpdir = TemporaryDirectory()
+    correct_module_dir = tmpdir.name
+
+    for root, dirs, files in os.walk(module_orig_dir):
+        rel_path = os.path.relpath(root, module_orig_dir)
+        rel_path_splited = rel_path.split(os.sep)
+        if "bin/salome/test" == '/'.join(rel_path_splited[0:3]):
+            rel_path_splited.insert(3,mod_name.upper())
+            rel_path = f'{os.sep}'.join(rel_path_splited)
+        dst_path = os.path.join(correct_module_dir, rel_path)
+        os.makedirs(dst_path, exist_ok=True)
+        for f in files:
+            src_file = os.path.join(root, f)
+            dst_file = os.path.join(dst_path, f)
+            shutil.copy2(src_file, dst_file)
+        
+    # remove orig
+    shutil.rmtree(module_orig_dir)
+    #os.mkdir(module_orig_dir)
+    shutil.copytree(correct_module_dir, module_orig_dir)

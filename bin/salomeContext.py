@@ -367,6 +367,7 @@ class SalomeContext:
         if os.getenv("SALOME_OPTIONS"):
             option_from_env = os.getenv("SALOME_OPTIONS").split(' ')
             sys.argv += option_from_env
+
         if command is None:
             if args and args[0] in ["-h", "--help", "help"]:
                 usage(name=self.name)

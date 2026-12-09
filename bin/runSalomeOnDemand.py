@@ -29,12 +29,61 @@
 """Run SALOME app in the context of adding modules as extensions.
 """
 
-import os,sys
-import salomeContext
-from SalomeOnDemandTK.extension_utilities import logger, \
-    set_selext_env, get_app_root, find_file
-from SalomeOnDemandTK.extension_query import ext_by_dependants, dependency_tree
+import os
+import sys
 
+import salomeContext
+from SalomeOnDemandTK.extension_query import dependency_tree, ext_by_dependants
+from SalomeOnDemandTK.extension_utilities import (
+    SALOME_EXTDIR,
+    find_envpy,
+    get_app_root,
+    get_logger,
+    module_from_filename,
+)
+
+
+def set_selext_env(install_dir, salomex_name, context=None):
+    """
+    Finds and run _env.py file for the given extension.
+
+    Args:
+        install_dir - path to directory to check.
+        salomex_name - extension's name.
+        context - SalomeContext object.
+
+    Returns:
+        True if an envpy file was found and run its init func.
+    """
+
+    get_logger().debug('Set an env for salome extension: %s...', salomex_name)
+
+    # Set the root dir as env variable
+    if not context:
+        context = salomeContext.SalomeContext(None)
+        context.setVariable('SALOME_APPLICATION_DIR', install_dir, overwrite=False)
+
+
+    # Find env file
+    ext_envpy = find_envpy(install_dir, salomex_name)
+    if not ext_envpy:
+        return False
+
+    # Get a module
+    envpy_module = module_from_filename(ext_envpy)
+    if not envpy_module:
+        return False
+
+    # Set env if we have something to set
+    ext_dir = os.path.join(install_dir, SALOME_EXTDIR)
+    if hasattr(envpy_module, 'init'):
+        envpy_module.init(context, ext_dir)
+        return True
+    else:
+        get_logger().warning('Env file %s doesnt have init func:!', ext_envpy)
+
+    get_logger().warning('Setting an env for salome extension %s failed!', salomex_name)
+    return False
 
 def set_ext_env(app_name='', version=''):
     """
@@ -48,10 +97,14 @@ def set_ext_env(app_name='', version=''):
         None.
     """
 
-    logger.debug('Set an env for app: %s, version: %s...', app_name, version)
+    get_logger().debug('Set an env for app: %s, version: %s...', app_name, version)
 
     # Get the root directory
-    app_root = get_app_root()
+    app_root = os.environ.get('SALOME_APPLICATION_DIR', '')
+    if not app_root:
+        app_root = get_app_root()
+        get_logger().warning(
+            'Env var SALOME_APPLICATION_DIR is not set! It will be setted by default in %s.'%app_root)
 
     # Set the root dir as env variable
     context = salomeContext.SalomeContext(None)
@@ -60,9 +113,9 @@ def set_ext_env(app_name='', version=''):
     # Find and source all _env.py files for installed extensions
     tree = dependency_tree(app_root)
     installed_ext = ext_by_dependants(tree)
-    logger.debug('Installed extensions: %s', installed_ext)
+    get_logger().debug('Installed extensions: %s', installed_ext)
     if not installed_ext:
-        logger.debug('There are not any extensions in %s!', app_root)
+        get_logger().debug('There are not any extensions in %s!', app_root)
         return
 
     # Execute env file as a module
