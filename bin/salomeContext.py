@@ -97,14 +97,8 @@ class SalomeContext:
     def __init__(self, configFileNames: Optional[List[str]] = None, name: str = "salome"):
         self.getLogger().setLevel(logging.INFO)
         # it could be None explicitly (if user use multiples setVariable...for standalone)
-        self.configFileNames = None
+        self.configFileNames = configFileNames or []
         self.name = name
-        if configFileNames is None:
-            return
-        configFileNames = configFileNames or []
-        if len(configFileNames) == 0:
-            raise SalomeContextException("No configuration files given")
-        self.configFileNames = configFileNames
 
     def __setContextFromConfigFiles(self) -> None:
         if self.configFileNames is None:
@@ -164,9 +158,9 @@ class SalomeContext:
         env_copy = os.environ.copy()
         selfBytes = pickle.dumps(self, protocol=0)
         argsBytes = pickle.dumps(args, protocol=0)
-        #
-        absoluteAppliPath = os.getenv('ABSOLUTE_APPLI_PATH','')
-        _script = os.path.join(absoluteAppliPath,"bin","salome","salomeContext.py")
+        # [GDD] This code seems to be dead. To delete
+        # absoluteAppliPath = os.getenv('ABSOLUTE_APPLI_PATH','')
+        # _script = os.path.join(absoluteAppliPath,"bin","salome","salomeContext.py")
         proc = subprocess.Popen(
             [
                 "python3",
@@ -181,17 +175,29 @@ class SalomeContext:
         out, err = proc.communicate()
         return out, err, proc.returncode
 
-    def addToPath(self, value: str) -> None:
-        """Append value to PATH environment variable"""
-        self.addToVariable("PATH", value)
+    def addToPathNoDup(self, value: str) -> None:
+        """Append value to PATH environment variable with no duplication"""
+        self.addToPath(value, True)
 
-    def addToLdLibraryPath(self, value: str) -> None:
+    def addToLdLibraryPathNoDup(self, value: str) -> None:
+        """Append value to LD_LIBRARY_PATH environment variable with no duplication"""
+        self.addToLdLibraryPath(value, True)
+
+    def addToPythonPathNoDup(self, value: str) -> None:
+        """Append value to PYTHONPATH environment variable with no duplication"""
+        self.addToPythonPath(value, True)
+
+    def addToPath(self, value: str, dup_check: bool = False) -> None:
+        """Append value to PATH environment variable"""
+        self.addToVariable("PATH", value, dup_check=dup_check)
+
+    def addToLdLibraryPath(self, value: str, dup_check: bool = False) -> None:
         """Append value to LD_LIBRARY_PATH environment variable"""
         if sys.platform == "win32":
-            self.addToVariable("PATH", value)
+            self.addToVariable("PATH", value, dup_check=dup_check)
         elif sys.platform == "darwin":
             if "LAPACK" in value:
-                self.addToVariable("DYLD_FALLBACK_LIBRARY_PATH", value)
+                self.addToVariable("DYLD_FALLBACK_LIBRARY_PATH", value, dup_check=dup_check)
             else:
                 self.addToVariable("DYLD_LIBRARY_PATH", value)
                 # dlopen() of a library given without path (component engines,
@@ -199,15 +205,15 @@ class SalomeContext:
                 # remove when a program is started through /bin/sh or /usr/bin/env
                 self.addToVariable("LD_LIBRARY_PATH", value)
         else:
-            self.addToVariable("LD_LIBRARY_PATH", value)
+            self.addToVariable("LD_LIBRARY_PATH", value, dup_check=dup_check)
 
     def addToDyldLibraryPath(self, value: str) -> None:
         """Append value to DYLD_LIBRARY_PATH environment variable"""
         self.addToVariable("DYLD_LIBRARY_PATH", value)
 
-    def addToPythonPath(self, value: str) -> None:
+    def addToPythonPath(self, value: str, dup_check: bool = False) -> None:
         """Append value to PYTHONPATH environment variable"""
-        self.addToVariable("PYTHONPATH", value)
+        self.addToVariable("PYTHONPATH", value, dup_check=dup_check)
 
     def addToTestsPath(self, value: str) -> None:
         """Append value to SALOME_TESTS_PATH environnement variable"""
@@ -218,9 +224,10 @@ class SalomeContext:
         env = os.getenv(name, "")
         if env and not overwrite:
             self.getLogger().error(
-                "Environment variable already existing (and not overwritten): %s=%s",
+                "Environment variable already existing (and not overwritten): %s=%s, existing=%s",
                 name,
                 value,
+                env,
             )
             return
 
@@ -247,7 +254,7 @@ class SalomeContext:
             self.getLogger().debug("Unset environment variable: %s", name)
             del os.environ[name]
 
-    def addToVariable(self, name: str, value: Any, separator: str = os.pathsep) -> None:
+    def addToVariable(self, name: str, value: Any, separator: str = os.pathsep, dup_check:bool = False) -> None:
         """Prepend value to environment variable"""
         if value == "":
             return
@@ -258,7 +265,7 @@ class SalomeContext:
         self.getLogger().debug("Prepend to environment variable: %s : %s", name, value)
         value_list = []
         for current_val in value.split(separator):
-            if current_val not in value_list+env_list:
+            if not dup_check or current_val not in value_list+env_list:
                 value_list.append(current_val)
         env_list = value_list + env_list
         self.getLogger().debug("Add to %s: %s", name, separator.join(value_list))
@@ -361,6 +368,10 @@ class SalomeContext:
         command, options = self.__parseArguments(args)
         sys.argv = options
 
+        if os.getenv("SALOME_OPTIONS"):
+            option_from_env = os.getenv("SALOME_OPTIONS").split(' ')
+            sys.argv += option_from_env
+
         if command is None:
             if args and args[0] in ["-h", "--help", "help"]:
                 usage(name=self.name)
@@ -368,8 +379,11 @@ class SalomeContext:
             # try to default to "start" command
             command = "_sessionless"
 
+        return self._run_function(command, options)
+
+    def _run_function(self, command: str, options: List[str]) -> int:
         try:
-            res = getattr(self, command)(options)  # run appropriate method
+            res: int = getattr(self, command)(options)  # run appropriate method
             return res or 0
         except SystemExit as ex:
             if ex.code != 0:
@@ -503,6 +517,22 @@ class SalomeContext:
         setenv.main(True)
 
         return runSession.runSession(params, args)
+
+    def _on_demand(self, args: Optional[List[str]] = None):
+        if not args:
+            command="_sessionless"
+        else:
+            if args[0] == 'shell':
+                command="_runSession"
+                args = args[1:]
+            elif args[0] == 'test':
+                command = "_runTests"
+                #return 1
+            else:
+                command="_sessionless"
+
+        # Run
+        self._run_function(command, args)
 
     def _runRemote(self, args: Optional[List[str]] = None) -> int:
         if args is None:

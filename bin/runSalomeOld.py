@@ -26,29 +26,39 @@
 # \brief Module that provides services to launch SALOME
 #
 
-import sys, os, string, glob, time, pickle, re
-import orbmodule
+import os
+import pickle
+import subprocess
+import sys
+
 import setenv
 from launchConfigureParser import verbose
-from server import process_id, Server
-import json
-import subprocess
-from salomeContextUtils import ScriptAndArgsObjectEncoder
-import platform
-from runSalomeCommon import setVerbose, InterpServer, CatalogServer, SalomeDSServer, ConnectionManagerServer, RegistryServer, ContainerCPPServer, LoggerServer, CommonSessionServer, SessionServer, LauncherServer
+from runSalomeCommon import (
+    CatalogServer,
+    ConnectionManagerServer,
+    ContainerCPPServer,
+    InterpServer,
+    LauncherServer,
+    LoggerServer,
+    RegistryServer,
+    SalomeDSServer,
+    SessionServer,
+)
+from server import Server, process_id
+
 # -----------------------------------------------------------------------------
 
 from killSalome import killAllPorts
 
-def killLocalPort():
+def killLocalPort(args=None):
     """
     kill servers from a previous SALOME execution, if needed,
     on the CORBA port given in args of runSalome
     """
 
     from killSalomeWithPort import killMyPort
-    my_port=str(args['port'])
     try:
+        my_port=str(args['port'])
         killMyPort(my_port)
     except Exception:
         print("problem in killLocalPort()")
@@ -129,7 +139,7 @@ def startSalome(args, modules_list, modules_root_dir):
     #
     # Initialisation ORB and Naming Service
     #
-
+    import orbmodule
     clt=orbmodule.client(args)
     addToPidict(args)
 
@@ -248,8 +258,8 @@ def startSalome(args, modules_list, modules_root_dir):
 
     from Utils_Identity import getShortHostName
 
-    if os.getenv("HOSTNAME") == None:
-        if os.getenv("HOST") == None:
+    if os.getenv("HOSTNAME") is None:
+        if os.getenv("HOST") is None:
             os.environ["HOSTNAME"]=getShortHostName()
         else:
             os.environ["HOSTNAME"]=os.getenv("HOST")
@@ -378,7 +388,7 @@ def useSalome(args, modules_list, modules_root_dir):
     #  Print Naming Service directory list
     #
 
-    if clt != None:
+    if clt is not None:
         if verbose():
             print()
             print(" --- registered objects tree in Naming Service ---")

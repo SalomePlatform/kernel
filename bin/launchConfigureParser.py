@@ -1174,10 +1174,12 @@ def get_env(appname=salomeappname, cfgname=salomecfgname, exeName=None, keepEnvi
     # now modify SalomeAppConfig environment variable
     # to take into account the SALOME modules
     if not args[on_demand_nam]:
-        if os.sys.platform == 'win32':
-            dirs = re.split('[;]', os.environ[config_var] )
-        else:
-            dirs = re.split('[;|:]', os.environ[config_var] )
+        if os.getenv(config_var):
+            if os.sys.platform == 'win32':
+                dirs = re.split('[;]', os.environ[config_var] )
+            else:
+                dirs = re.split('[;|:]', os.environ[config_var] )
+
         for module in args[modules_nam]:
             if module not in ["KERNEL", "GUI", ""] and os.getenv("{0}_ROOT_DIR".format(module)):
                 d1 = os.path.join(os.getenv("{0}_ROOT_DIR".format(module)),"share","salome","resources",module.lower())
