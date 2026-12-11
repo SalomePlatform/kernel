@@ -115,7 +115,9 @@ int main(int argc, char* argv[])
   {
     setsig(SIGSEGV,&Handler);
     set_terminate(&terminateHandler);
+#if !defined(__APPLE__) // macOS (libc++): std::set_unexpected was removed in C++17
     set_unexpected(&unexpectedHandler);
+#endif
   }
 
   // Initialise the ORB.

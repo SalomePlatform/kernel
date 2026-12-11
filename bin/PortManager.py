@@ -102,11 +102,63 @@ def __isPortUsed(port, config):
   return (port in busy_ports) or __isNetworkConnectionActiveOnPort(port)
 #
 
+def __isPortBoundDarwin(port):
+  # macOS: psutil.net_connections() raises AccessDenied unless run as root.
+  # The port is considered used if it cannot be bound (LISTEN, and also
+  # TIME_WAIT: a bit more conservative than the psutil realization).
+  import socket
+  s = socket.socket(AF_INET, SOCK_STREAM)
+  try:
+    s.bind(('', port))
+  except OSError:
+    return True
+  finally:
+    s.close()
+  return False
+#
+
 def __isNetworkConnectionActiveOnPort(port):
+  if sys.platform == 'darwin':
+    return __isPortBoundDarwin(port)
   # psutil realization
   return port in [c.laddr.port for c in psutil.net_connections(kind='inet') if \
       (c.family, c.type, c.status) == (AF_INET, SOCK_STREAM, "LISTEN")]
   #
+
+if sys.platform == 'darwin':
+  def __purgeStalePortsDarwin(config, grace=120):
+    """
+    macOS: remove from the registry the ports of the sessions that died without
+    calling releasePort (killed on timeout, omniNames failed to start...): such
+    a port stays reserved forever and the 100 ports end up exhausted, even
+    after "salome killall" (it only knows the sessions with a pidict file).
+    A port is stale if nothing listens on it and its omniORB configuration file
+    is missing or older than `grace` seconds (a session being started has a
+    fresh one). Only called when no free port is left.
+    """
+    import time
+    from salome_utils import generateFileName
+    omniorbUserPath = os.getenv("OMNIORB_USER_PATH")
+    kwargs = {"with_username": True} if omniorbUserPath is not None else {}
+    stale = []
+    for ports in config.values():
+      for port in list(ports):
+        if __isPortBoundDarwin(port):
+          continue
+        if omniorbUserPath is not None:
+          cfg = generateFileName(omniorbUserPath, prefix="omniORB", extension="cfg", hidden=True,
+                                 with_hostname=True, with_port=port, **kwargs)
+          try:
+            if time.time() - os.path.getmtime(cfg) < grace:
+              continue
+          except OSError:
+            pass
+        ports.remove(port)
+        stale.append(port)
+    if stale:
+      logger.warning("Ports released from the PortManager registry (no session running): %s"%str(sorted(stale)))
+    return len(stale) > 0
+#
 
 def getPort(preferredPort=None):
   logger.debug("GET PORT")
@@ -138,7 +190,14 @@ def getPort(preferredPort=None):
     port = preferredPort
     if not port or __isPortUsed(port, config):
       port = __PORT_MIN_NUMBER
+      if sys.platform == 'darwin':
+        darwinPurged = False
       while __isPortUsed(port, config):
+        if port == __PORT_MAX_NUMBER and sys.platform == 'darwin' and \
+           not darwinPurged and __purgeStalePortsDarwin(config):
+          darwinPurged = True # only once per call
+          port = __PORT_MIN_NUMBER
+          continue
         if port == __PORT_MAX_NUMBER:
           msg  = "\n"
           msg += "Can't find a free port to launch omniNames\n"
