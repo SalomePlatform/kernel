@@ -1125,6 +1125,30 @@ def ExchangeModeCltSideFactory( exchangeMode, keepFilesToReplay ):
   else:
     raise RuntimeError( f"ExchangeModeCltSideFactory : {exchangeMode} not in [File,TCP]" )
 
+if sys.platform == 'darwin':
+  def _darwinPythonExecutable():
+    """
+    macOS: in a Python embedded in a C++ program (a container), sys.executable is
+    the program itself (CPython uses _NSGetExecutablePath), not python3 as on
+    Linux: the container would be started again with a script as only argument
+    ("SALOME_Container_No_NS_Serv : requires 2 input arguments"). Look for the
+    real interpreter.
+    """
+    import shutil
+    exe = sys.executable
+    if os.path.basename(exe).startswith("python"):
+      return exe
+    version = "python{}.{}".format(*sys.version_info[:2])
+    candidates = [os.environ.get("SALOME_PYTHON", ""),
+                  os.path.join(sys.base_exec_prefix, "bin", version),
+                  os.path.join(sys.base_exec_prefix, "bin", "python3"),
+                  os.path.join(os.environ.get("PYTHON_ROOT_DIR", ""), "bin", "python3")]
+    for candidate in candidates:
+      if candidate and os.path.basename(candidate).startswith("python") and \
+         os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+        return candidate
+    return shutil.which("python3") or "python3"
+
 def ExecCrashProofGeneric( code, context, outargsname, containerRef, instanceOfLogOfCurrentSession, keepFilesToReplay, closeEyesOnErrorAtExit):
   """
   Equivalent of exec(code,context) but executed in a separate subprocess to avoid to make the current process crash.
@@ -1269,6 +1293,8 @@ sys.stderr.flush()""".format( MY_KEY_TO_DETECT_FINISH ) )
         logging.debug( "try # {} / {} --- ".format( iTry, nbRetry ) )
         try:
           cmd = [sys.executable, mainExecFileName]
+          if sys.platform == 'darwin':
+            cmd[0] = _darwinPythonExecutable()
           if timeOut > 0:
             async_args = {
               "main": asyncio.wait_for(read_and_display(*cmd), timeout=timeOut),

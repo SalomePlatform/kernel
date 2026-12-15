@@ -32,6 +32,10 @@
 #ifndef WIN32
 #include <sys/types.h>
 #include <signal.h>
+#if defined(__APPLE__)
+#include <sys/proc.h>    // SZOMB
+#include <sys/sysctl.h>  // sysctl(KERN_PROC_PID), struct kinfo_proc
+#endif
 #endif
 
 unsigned SALOME_ExternalServerHandler::CNT = 0;
@@ -81,6 +85,25 @@ void SALOME_ExternalServerHandler::ping()
       std::ostringstream oss2; oss2 << "SALOME_ExternalServerHandler::ping : Fail to ping server " << _name << "\" with pid = " << _pid << " !";
       throw SALOME_LauncherException(oss2.str());
     }
+#if defined(__APPLE__)
+  // macOS: there is no /proc, the process state is given by sysctl()
+  {
+    int mib[4] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, (int)_pid };
+    struct kinfo_proc info;
+    size_t len = sizeof(info);
+    if( sysctl(mib, 4, &info, &len, nullptr, 0) != 0 || len == 0 )
+      {
+        std::ostringstream oss2; oss2 << "SALOME_ExternalServerHandler::ping : Fail to ping server " << _name << "\" with pid = " << _pid << " during access of process status !";
+        throw SALOME_LauncherException(oss2.str());
+      }
+    if( info.kp_proc.p_stat == SZOMB )
+      {
+        std::ostringstream oss2; oss2 << "SALOME_ExternalServerHandler::ping : server " << _name << "\" with pid = " << _pid << " has been detected as a Zombie !";
+        throw SALOME_LauncherException(oss2.str());
+      }
+    return ;
+  }
+#endif
   // check for a non zombie process
   std::ostringstream statusFile;
   statusFile << "/proc/" << _pid << "/status";
@@ -123,7 +146,12 @@ SALOME::LongVec *SALOME_ExternalServerHandler::listOfChildrenPID()
   const SALOME_CPythonHelper *pyh(_boss->getPyHelper());
 #ifndef WIN32
   std::ostringstream oss;
+#if defined(__APPLE__)
+  // macOS: "ps --ppid" is GNU procps only. pgrep exits with 1 if there is no child.
+  oss << "[int(elt) for elt in sp.run([\"pgrep\",\"-P\",\"" << _pid << "\"],stdout=sp.PIPE).stdout.split()]";
+#else
   oss << "[int(elt) for elt in sp.check_output([\"ps\",\"-o\",\"pid=\",\"--ppid\",\"" << _pid << "\"]).split()]";
+#endif
   std::vector<long> pids(pyh->evalVL(oss.str()));
   std::size_t sz(pids.size());
   ret->length(sz);

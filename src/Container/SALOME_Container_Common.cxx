@@ -143,7 +143,9 @@ int container_common_main(int argc, char* argv[], std::unique_ptr<SALOME_NamingS
       setsig(SIGSEGV,&Handler);
       setsig(SIGFPE,&Handler);
       std::set_terminate(&terminateHandler);
+#if !defined(__APPLE__) // macOS (libc++): std::set_unexpected was removed in C++17
       std::set_unexpected(&unexpectedHandler);
+#endif
     }
 #endif
 
@@ -177,10 +179,29 @@ int container_common_main(int argc, char* argv[], std::unique_ptr<SALOME_NamingS
       PortableServer::POAManager_var pman = root_poa->the_POAManager();
 
       // add new container to the kill list
+#if defined(__APPLE__)
+      // macOS: system() runs /bin/sh, then the "#! /usr/bin/env python3" shebang of
+      // addToKillList.py: both are protected by SIP, dyld removes DYLD_LIBRARY_PATH,
+      // and the script can fail to import KernelBasis (exit status ignored). The
+      // container is then never registered in the pidict file, and never killed at
+      // the end of the session. The interpreter embedded in the container (where
+      // KernelBasis is already loaded) is used instead.
+      {
+        PyGILState_STATE gstate = PyGILState_Ensure();
+        PyObject* mod = PyImport_ImportModule("addToKillList");
+        PyObject* res = mod ? PyObject_CallMethod(mod, "addToKillList", "ls", (long)getpid(), "SALOME_Container") : nullptr;
+        if ( !res )
+          PyErr_Print();
+        Py_XDECREF(res);
+        Py_XDECREF(mod);
+        PyGILState_Release(gstate);
+      }
+#else
 #ifndef WIN32
       std::stringstream aCommand ;
       aCommand << "addToKillList.py " << getpid() << " SALOME_Container" << std::ends ;
       system(aCommand.str().c_str());
+#endif
 #endif
       
       new ContainerServant(orb, root_poa, containerName , argc , argv, ns.get() );

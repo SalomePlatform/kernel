@@ -116,7 +116,23 @@ def searchFreePort(args={}, save_config=1, use_port=None):
     queue = Queue()
     p = Process(target = searchFreePort_withPortManager, args=(queue, args, save_config, use_port,))
     p.start()
-    info = queue.get()
+    if sys.platform == 'darwin':
+      # macOS: do not wait forever if the child process died without result
+      # (e.g. "Can't find a free port"): the session start fails instead
+      import queue as queue_module
+      info = None
+      while info is None:
+        try:
+          info = queue.get(timeout=1)
+        except queue_module.Empty:
+          if not p.is_alive():
+            try:
+              info = queue.get(timeout=1)
+            except queue_module.Empty:
+              p.join()
+              raise RuntimeError("No port obtained for the naming service (exit code %s), see the error above"%p.exitcode)
+    else:
+      info = queue.get()
 
     os.environ['OMNIORB_CONFIG'] = info[0]
     os.environ['NSPORT'] = info[1]

@@ -605,6 +605,16 @@ void SALOME_LifeCycleCORBA::killOmniNames()
   std::string python_exe;
 
   python_exe = std::string("python3");
+#if defined(__APPLE__)
+  // macOS: if SALOME's Python is not first in PATH, "python3" is /usr/bin/python3,
+  // which does not know the SALOME modules (and loses DYLD_*, protected by SIP)
+  if ( const char* pyRoot = getenv("PYTHON_ROOT_DIR") )
+  {
+    std::string py = std::string(pyRoot) + "/bin/python3";
+    if ( access( py.c_str(), X_OK ) == 0 )
+      python_exe = py;
+  }
+#endif
 
   if ( !portNumber.empty() )
   {

@@ -548,6 +548,17 @@ def getOmniNamesPid(port):
     :param port : port number
     :return omniNames process's PID
     """
+    if sys.platform == 'darwin':
+        # macOS: psutil.net_connections() raises AccessDenied unless run as root;
+        # look only at the connections of the omniNames processes (user's ones)
+        for p in psutil.process_iter(['pid', 'name']):
+            if not (p.info['name'] or '').startswith('omniNames'):
+                continue
+            with suppress(psutil.AccessDenied, psutil.NoSuchProcess):
+                connections = getattr(p, 'net_connections', None) or p.connections
+                if any(str(c.laddr.port) == str(port) for c in connections(kind='inet')):
+                    return p.pid
+        return None
     processes = {p.info['pid']: p.info['name'] for p in psutil.process_iter(['pid', 'name'])}
     return next((c.pid for c in psutil.net_connections(kind='inet') \
                      if str(c.laddr.port) == str(port) and processes.get(c.pid).startswith('omniNames')), None)

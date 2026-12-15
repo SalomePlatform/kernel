@@ -289,6 +289,9 @@ class testPerfLogManager1(unittest.TestCase):
             ret0 = pickle.loads( SALOME_PyNode.SeqByteReceiver(ret[0]).data() )
             self.assertEqual(ret0,54)
             ret2 = pickle.loads( SALOME_PyNode.SeqByteReceiver(ret[1]).data() )
+            if os.uname().sysname == 'Darwin': # sys is not imported in this file
+                # /var is a symlink to /private/var : os.getcwd() in the container returns the resolved path
+                ret2, tmpdirname = os.path.realpath(ret2), os.path.realpath(str(tmpdirname))
             self.assertEqual( ret2, str(tmpdirname) )
             cont.Shutdown()
 
