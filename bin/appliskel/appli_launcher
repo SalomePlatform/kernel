@@ -1,5 +1,6 @@
 #! /usr/bin/env python3
-"""This file is the main launcher for a SALOME application.
+"""Main launcher for a SALOME application.
+
 It must be compatible with python 3.6 as the salome boostrap.
 """
 
@@ -10,10 +11,11 @@ import logging
 import os
 import subprocess
 import sys
+from importlib.abc import Loader
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
-from typing import List
+from typing import Any, Dict, List, cast
 
 appli_path = Path(__file__)
 appli_name = appli_path.name
@@ -23,12 +25,12 @@ if not config_appli_file.is_file():
     print(f"Fichier de configuration {config_appli_file} manquant.")
     sys.exit(1)
 
-_config: dict = json.loads(config_appli_file.read_text())
-config_appli: dict = _config.get("application")
+_config: Dict[str, Any] = json.loads(config_appli_file.read_text())
+config_appli: Dict[str, Any] = _config.get("application", {})
 
 
 def __get_absolute_appli_path() -> Path:
-    absolute_appli_path : Path= appli_path_dir / config_appli.get("absolute_appli_dir", "SALOME")
+    absolute_appli_path: Path = appli_path_dir / config_appli.get("absolute_appli_dir", "SALOME")
     if not absolute_appli_path.is_dir():
         print(f"The directory 'absolute_appli_dir' {absolute_appli_path} does not exists.")
         sys.exit(1)
@@ -74,7 +76,7 @@ def _showDoc(modules: List[str]) -> None:
         print(f"""Usage: {appli_name} doc MODULE1 MODULE2
 
 Display documentation for given modules, if existing.""")
-        return 0
+        return
     for module in modules:
         if not module.strip():
             continue
@@ -108,13 +110,17 @@ def _load_extra_env(extradir: Path, context) -> None:
             if f.suffix == ".py":
                 module_name = f.stem
                 _specs = importlib.util.find_spec(module_name)
+                if _specs is None or _specs.loader is None:
+                    sys.stderr.write(f"warning: could not load extra env file {f}\n")
+                    continue
                 _module = importlib.util.module_from_spec(_specs)
                 _specs.loader.exec_module(_module)
                 _module.init(context)
 
 
-def update_context(context, args: List[str], with_venv: bool=True):
-    from salomeContext import SalomeContextException  # type: ignore
+def update_context(context, args: List[str], with_venv: bool = True):
+    """Update provided context according to the appli configuration."""
+    from salomeContext import SalomeContextException
     from salomeContextUtils import getConfigFileNames  # type: ignore
 
     # If a parent appli is declared, the "update_context" function of
@@ -122,12 +128,13 @@ def update_context(context, args: List[str], with_venv: bool=True):
     venv_directory = config_appli.get("venv_directory")
     parent_application = config_appli.get("parent_application")
     if parent_application:
-        parent_salome_appli_path = Path(parent_application)
-        parent_salome_appli_name = parent_salome_appli_path.stem
-        _specs = spec_from_loader(
-            parent_salome_appli_name,
-            SourceFileLoader(parent_salome_appli_name, f"{parent_application}"),
-        )
+        parent_salome_appli_name = Path(parent_application).name.replace("-", "_").replace(".", "_")
+        loader = cast(Loader, SourceFileLoader(parent_salome_appli_name, str(parent_application)))
+        _specs = spec_from_loader(name=parent_salome_appli_name, loader=loader)
+        if _specs is None:
+            raise SalomeContextException(f"Could not load parent application {parent_application} (no _specs)")
+        if _specs.loader is None:
+            raise SalomeContextException(f"Could not load parent application {parent_application} (no _specs.loader)")
         _module = module_from_spec(_specs)
         _specs.loader.exec_module(_module)
         parent_configFileNames, args, unexisting = getConfigFileNames(
@@ -136,14 +143,13 @@ def update_context(context, args: List[str], with_venv: bool=True):
             default_cfg_directory=f"{_module.__get_absolute_appli_path() / 'env.d'}",
         )
         if parent_configFileNames:
-            context.configFileNames = parent_configFileNames + context.configFileNames
+            context_configFileNames = context.configFileNames or []
+            context.configFileNames = parent_configFileNames + context_configFileNames
         context, args = _module.update_context(context, args, with_venv=venv_directory is None)
 
     # [APPLI variables]
     context.setVariable("APPLI", f"{appli_path}", overwrite=True)
-    context.setVariable(
-        "ABSOLUTE_APPLI_PATH", f"{__get_absolute_appli_path()}", overwrite=True
-    )
+    context.setVariable("ABSOLUTE_APPLI_PATH", f"{__get_absolute_appli_path()}", overwrite=True)
     context.appendVariable(
         "SalomeAppConfig",
         r"${ABSOLUTE_APPLI_PATH}/share/salome/resources/salome",
@@ -157,9 +163,7 @@ def update_context(context, args: List[str], with_venv: bool=True):
         python_lib_dir = f"lib/python{python_version}/site-packages"
         context.setVariable("PYTHON_LIBDIR", f"{python_lib_dir}", overwrite=True)
     elif not os.getenv("PYTHON_VERSION"):
-        raise SalomeContextException(
-            f"Python version is missing in {config_appli_file}"
-        )
+        raise SalomeContextException(f"Python version is missing in {config_appli_file}")
 
     # [MODULES]
     modules: dict = config_appli.get("modules", {})
@@ -213,9 +217,7 @@ def update_context(context, args: List[str], with_venv: bool=True):
     extra_env_dir_option = "--extra-env-dir="
     extra_env_dir_l = [x for x in args if x.startswith(extra_env_dir_option)]
     if extra_env_dir_l:
-        extradirs += map(
-            Path, extra_env_dir_l[-1][len(extra_env_dir_option) :].split(",")
-        )
+        extradirs += map(Path, extra_env_dir_l[-1][len(extra_env_dir_option) :].split(","))
         args = [x for x in args if not x.startswith(extra_env_dir_option)]
 
     for extradir in extradirs:
@@ -231,6 +233,7 @@ def update_context(context, args: List[str], with_venv: bool=True):
 
 
 def main(args: List[str]) -> None:
+    """Load environment and execute provide command."""
     # Identify application path then locate configuration files
     __initialize()
     args = __update_args(args=args)
@@ -242,24 +245,21 @@ def main(args: List[str]) -> None:
         default_cfg_directory=f"{__get_absolute_appli_path() / 'env.d'}",
     )
     if len(unexisting) > 0:
-        print(
-            "ERROR: unexisting configuration/environment file(s): "
-            + ", ".join(unexisting)
-        )
+        print("ERROR: unexisting configuration/environment file(s): " + ", ".join(unexisting))
         sys.exit(1)
 
     if "--help" in args:
-        from salomeContext import usage  # type: ignore
+        from salomeContext import usage
 
         usage()
         sys.exit(0)
 
     # Create a SalomeContext which parses configFileNames to initialize environment
-    from salomeContext import SalomeContext, SalomeContextException  # type: ignore
+    from salomeContext import SalomeContext, SalomeContextException
 
     try:
         context = SalomeContext(
-            configFileNames=configFileNames,
+            configFileNames=configFileNames or None,
             name=Path(__file__).name,
         )
 
