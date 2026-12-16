@@ -199,11 +199,9 @@ class SalomeContext:
             if "LAPACK" in value:
                 self.addToVariable("DYLD_FALLBACK_LIBRARY_PATH", value, dup_check=dup_check)
             else:
-                self.addToVariable("DYLD_LIBRARY_PATH", value)
-                # dlopen() of a library given without path (component engines,
-                # plugins) also looks in LD_LIBRARY_PATH, which SIP does not
-                # remove when a program is started through /bin/sh or /usr/bin/env
-                self.addToVariable("LD_LIBRARY_PATH", value)
+                self.addToVariable("DYLD_LIBRARY_PATH", value, dup_check=dup_check)
+                # dlopen() also reads LD_LIBRARY_PATH, which SIP does not remove
+                self.addToVariable("LD_LIBRARY_PATH", value, dup_check=dup_check)
         else:
             self.addToVariable("LD_LIBRARY_PATH", value, dup_check=dup_check)
 

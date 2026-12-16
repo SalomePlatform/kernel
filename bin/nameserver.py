@@ -84,9 +84,7 @@ class NamingServer(Server):
           self.CMD = ['omniNames', '-start' , aPort , '-nohostname', '-logdir' , os.path.realpath(upath), '-errlog', os.path.realpath(os.path.join(upath,'omniNameErrors.log'))]
           #os.system("start omniNames -start " + aPort + " -logdir " + upath)
         elif sys.platform == "darwin":
-          # macOS: "hostname --all-ip-addresses" and "--ip-address" are GNU options,
-          # the BSD hostname of macOS rejects them ("illegal option"). The address
-          # computed in the Linux branch below is not used to build the command.
+          # macOS: same command as Linux, without the "hostname --all-ip-addresses" call (GNU only)
           self.CMD = ['omniNames','-start' , aPort]
           self.CMD += ['-logdir' , upath, '-errlog', upath+'/omniNameErrors.log']
         else:
@@ -111,8 +109,8 @@ class NamingServer(Server):
         if sys.platform == "win32":
           env_ld_library_path = ['env', f'{ld_path}=' + os.getenv("PATH")]
         elif sys.platform == "darwin":
-          # os.getenv() may return None (TypeError); LD_LIBRARY_PATH is not removed by SIP
-          env_ld_library_path = ['env', 'DYLD_LIBRARY_PATH=' + os.getenv("DYLD_LIBRARY_PATH", ""), 'DYLD_FALLBACK_LIBRARY_PATH=' + os.getenv("DYLD_FALLBACK_LIBRARY_PATH", ""), 'LD_LIBRARY_PATH=' + os.getenv("DYLD_LIBRARY_PATH", "")]
+          import salome_macos
+          env_ld_library_path = salome_macos.libraryPathEnv()
         else:
           env_ld_library_path = []
           if ld_path in os.environ:

@@ -57,6 +57,7 @@ SET(SCRIPTS
   runTests.py
   ${CMAKE_CURRENT_BINARY_DIR}/salomeContextUtils.py
   salomeContext.py
+  salome_macos.py
   salome_utils.py
   searchFreePort.py
   server.py

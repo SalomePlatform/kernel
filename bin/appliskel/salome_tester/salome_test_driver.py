@@ -28,50 +28,24 @@ import subprocess
 import signal
 from contextlib import suppress
 
+if sys.platform == 'darwin':
+  import salome_macos
+
 # Run test
 def runTest(command):
   print("Running:", " ".join(command))
-  p = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+  if sys.platform == 'darwin':
+    # macOS: own process group, killed with the processes started by the test
+    p = runTest.process = salome_macos.startInProcessGroup(command)
+  else:
+    p = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
   out, err = p.communicate()
   res = p.returncode
   # About res value:
   # A negative value -N indicates that the child was terminated by signal N (Unix only).
   # On Unix, the value 11 generally corresponds to a segmentation fault.
   return res, out, err
-#
-
-if sys.platform == 'darwin':
-  # macOS: same as above, the test being started in its own process group
-  def runTest(command):
-    print("Running:", " ".join(command))
-    p = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
-    runTest.process = p
-    out, err = p.communicate()
-    res = p.returncode
-    return res, out, err
-  runTest.process = None
-#
-
-if sys.platform == 'darwin':
-  def killTestProcessGroup(process, grace=5):
-    """
-    macOS: SIGTERM to the whole process group of the test, then SIGKILL to what
-    remains. The test runs in its own process group (start_new_session), so the
-    processes it started (containers, background scripts...) are killed too,
-    even when they outlive the test itself or when the timeout is reached.
-    """
-    import time
-    if process is None:
-      return
-    with suppress(ProcessLookupError, PermissionError):
-      os.killpg(process.pid, signal.SIGTERM)
-    for _ in range(int(grace*10)):
-      if process.poll() is not None:
-        break
-      time.sleep(0.1)
-    time.sleep(0.5) # let the other members of the group handle SIGTERM
-    with suppress(ProcessLookupError, PermissionError):
-      os.killpg(process.pid, signal.SIGKILL)
+runTest.process = None
 #
 
 # Display output and errors
@@ -173,9 +147,7 @@ if __name__ == "__main__":
     traceback.print_exc()
     pass
   if sys.platform == 'darwin':
-    # kill the test and everything it started (timeout reached or leftovers)
-    with suppress(Exception):
-      killTestProcessGroup(runTest.process)
+    salome_macos.killProcessGroup(runTest.process)
   try:
     salome_instance.stop()
     os.kill(pid, signal.SIGTERM)
